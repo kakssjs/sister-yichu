@@ -137,7 +137,9 @@
   function measure(){
     var y=window.scrollY;
     view.h=window.innerHeight||1;
-    view.hero=heroSpacer?heroSpacer.offsetHeight:view.h;
+    /* 页面在高度还是 0 的窗口里打开时（内嵌浏览器、尚未显示的面板），250vh 的占位区也是 0：至少按 1px 算。
+       否则首屏进度是 0/0 = NaN，换装进度会一直停在 NaN：5 张照片全部透明，首屏范围内每帧报错，标题也不再淡出 */
+    view.hero=Math.max(1,heroSpacer?heroSpacer.offsetHeight:view.h);
     layers.forEach(function(layer){var r=layer.el.getBoundingClientRect();layer.top=r.top+y;layer.height=r.height;layer.scale=parseFloat(getComputedStyle(layer.el).getPropertyValue('--pscale'))||1;});
     if(looks)view.looksTop=looks.getBoundingClientRect().top+y;
     kick();
