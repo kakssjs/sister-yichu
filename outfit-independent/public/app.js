@@ -1024,6 +1024,7 @@
       ((c.warnings||[]).length?'<ul class="climate-warnings">'+c.warnings.map(function(w){return '<li>'+esc(w)+'</li>';}).join('')+'</ul>':'')+
       '<div class="sec-title">用你衣橱里的这些 <small>已选单品会优先出现</small></div>' + itemsHtml +
       (c.gaps.length ? '<div class="sec-title">缺少的单品 · 图片参考 <small>文字与对应款式一起看</small></div>' + gapsHtml +
+      '<div class="shopping-list" data-shopping-list hidden></div>' +
       '<div class="tb-note">商品卡展示淘宝款式候选；人像图与款式示意仅供搭配参考。预算为选型参考，购买前请核对实物颜色与尺码。</div>' : '') +
       '</div><div class="tryon-visual" id="tryonBox">'+tryonHtml(c)+'</div>';
     $('#resultArea').hidden = false;
