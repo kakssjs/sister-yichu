@@ -92,7 +92,8 @@ flowchart LR
 | `style-guide.js` | 风格指南「复古学院 · 甜酷日常」，整理自 17 张用户提供的搭配拼贴 |
 | `look-reference.js` | 单品颜色、轮廓示意、搭配板与海报 SVG；待补单品一律用程序绘制的款式轮廓，不使用照片 |
 | `look.js` | 导出搭配参考图（嵌入本人照片） |
-| `shopping.js` | 补购：淘宝搜索链接与商品卡；每个入口的「复制链接」「加入清单」，以及搭配结果页的选购清单（内存中，按 plan 对象隔离，换一套或切换账号即清空）；剪贴板接口不可用时退回隐藏文本框，仍失败则弹出链接 |
+| `shopping.js` | 补购：淘宝搜索链接与商品卡；每个入口的「复制链接」「加入清单」，以及搭配结果页的选购清单（内存中，按 plan 对象隔离，换一套或切换账号即清空）；剪贴板接口不可用时退回隐藏文本框，仍失败则弹出链接；对外暴露 `OutfitShopping.copy` 供目录复用 |
+| `shopping-catalog.js` | 衣橱页「购物网站现款参考衣橱」：写死的 20 件电商参考单品（价格只是参考，页面注明以淘宝为准），按类别筛选、搜索；点卡片打开详情浮层，浮层里复制或打开淘宝搜索链接、加入衣橱。链接都是 `s.taobao.com` 搜索页，不调用任何接口 |
 | `taobao-connect.html` · `taobao-connect.js` | 淘宝联盟应用连接页 |
 | `pwa.js` · `sw.js` · `manifest.webmanifest` | 安装与离线静态缓存 |
 | 图片 | 图标，四季风格图 `style-source-*.jpg` |
@@ -292,7 +293,7 @@ CREATE TABLE imports(owner TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(owne
 
 - `sw.js` 只处理同源 GET，并且只处理 `STATIC` 白名单中的静态路径：网络优先，离线时回退缓存。
 - 登录、记录、图片、备份和生成结果等接口一律直连网络，从不缓存（`worker.test.cjs` 覆盖）。
-- 缓存名当前为 `outfit-mirror-independent-v26`；新版本激活时只删除本应用的旧缓存。
+- 缓存名当前为 `outfit-mirror-independent-v27`；新版本激活时只删除本应用的旧缓存。
 
 ## 12. 测试
 
@@ -310,7 +311,8 @@ CREATE TABLE imports(owner TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(owne
 | `outfit-plan.test.cjs` | 度假优先连衣裙；30°C 不选普通卫衣，18°C 不选短袖上衣 |
 | `outfit-service.test.cjs` | 只使用当前账号衣橱；AI 结果校验，服务失败或虚构单品时回退 |
 | `public-access.test.cjs` | 公网入口强制 HTTPS、安全 Cookie、同源操作与登录限流 |
-| `shopping.test.cjs` · `shopping-ui.test.cjs` | TOP 签名、不发送个人字段、安全处理上游失败；未配置时提供搜索链接 |
+| `shopping.test.cjs` · `shopping-ui.test.cjs` | TOP 签名、不发送个人字段、安全处理上游失败；未配置时提供搜索链接；复制链接、加入清单、复制全部、换一套后清空；无剪贴板接口时的退路 |
+| `shopping-catalog.test.cjs` | 目录每件都有 `s.taobao.com` 搜索链接；点卡片开浮层、浮层里复制；关闭浮层（按钮、Esc、点遮罩）并还原焦点；浮层加入衣橱；离线缓存登记了 `shopping-catalog.js` |
 | `tryon.test.cjs` | 使用本人资料与衣物、必须同意；校验温度、类别与层次 |
 | `worker.test.cjs` | Service Worker 不拦截私有数据，只清理本应用旧缓存 |
 | `ui-check.cjs` · `account-switch-check.cjs` | jsdom 界面流程；多标签页账号切换 |

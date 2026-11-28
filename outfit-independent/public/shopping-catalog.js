@@ -56,11 +56,88 @@
     });
   }
 
+  /* 优先用 shopping.js 里带兜底的复制（剪贴板接口 → 隐藏文本框 → 弹出链接）；它没加载时退回这里的简单版本 */
+  function copyLink(btn, url) {
+    if (root.OutfitShopping && typeof root.OutfitShopping.copy === 'function') return root.OutfitShopping.copy(btn, url);
+    var old = btn.textContent;
+    return copyText(url).then(function () { btn.textContent = '已复制 ✓'; }, function () { btn.textContent = '复制失败'; })
+      .then(function () { setTimeout(function () { btn.textContent = old; }, 1600); });
+  }
+
   function renderCatalog(container) {
     if (!container) return;
     var activeCat = '全部';
     var query = '';
     var categories = ['全部', '上装', '下装', '外套', '连衣裙', '鞋履', '包袋'];
+    var opener = null;
+
+    function addItem(item, btn) {
+      if (typeof root.OutfitAppAddCatalogItem !== 'function') return;
+      btn.disabled = true;
+      btn.textContent = '加入中…';
+      Promise.resolve(root.OutfitAppAddCatalogItem(item)).finally(function () {
+        btn.disabled = false;
+        btn.textContent = '加入衣橱';
+      });
+    }
+
+    /* 详情浮层：点衣服进入，里面复制淘宝链接。不需要任何接口，复制的是淘宝搜索结果页链接。 */
+    function closeDialog() {
+      var dlg = document.getElementById('catalogDialog');
+      if (!dlg) return;
+      document.removeEventListener('keydown', onKey, true);
+      dlg.remove();
+      document.body.classList.remove('catalog-dialog-open');
+      if (opener && document.contains(opener) && opener.focus) opener.focus();
+      opener = null;
+    }
+    function onKey(e) {
+      var dlg = document.getElementById('catalogDialog');
+      if (!dlg) return;
+      if (e.key === 'Escape') { e.stopPropagation(); closeDialog(); return; }
+      if (e.key !== 'Tab') return;
+      var focusable = dlg.querySelectorAll('button, a[href], input');
+      if (!focusable.length) return;
+      var first = focusable[0], last = focusable[focusable.length - 1];
+      if (!dlg.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && (document.activeElement === first || document.activeElement === dlg.firstElementChild)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    function openDialog(item, trigger) {
+      closeDialog();
+      opener = trigger || null;
+      var svg = root.OutfitReference ? root.OutfitReference.illustration(item) : '';
+      var dlg = document.createElement('div');
+      dlg.id = 'catalogDialog';
+      dlg.className = 'catalog-dialog';
+      dlg.innerHTML =
+        '<div class="catalog-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="catalogDialogTitle" tabindex="-1">' +
+          '<button type="button" class="catalog-dialog-close" aria-label="关闭">×</button>' +
+          '<div class="catalog-dialog-visual" aria-hidden="true">' + svg + '</div>' +
+          '<h3 id="catalogDialogTitle">' + esc(item.name) + '</h3>' +
+          '<p class="catalog-dialog-meta">' + esc(item.category) + ' · ' + esc(item.color) + ' · ' + esc(item.season) + ' · ' + esc(item.shop) + '</p>' +
+          '<p class="catalog-dialog-price">参考价约 ¥' + esc(item.price) + '，实际价格以淘宝页面为准</p>' +
+          '<p class="catalog-dialog-note">' + esc(item.note) + '</p>' +
+          '<div class="catalog-dialog-tags">' + (item.tags || []).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' +
+          '<label class="catalog-dialog-label" for="catalogDialogLink">淘宝搜索链接</label>' +
+          '<input id="catalogDialogLink" class="inp catalog-dialog-link" readonly value="' + esc(item.taobaoUrl) + '">' +
+          '<div class="catalog-dialog-actions">' +
+            '<button type="button" class="btn-primary catalog-dialog-copy">复制淘宝链接</button>' +
+            '<a class="btn-ghost" href="' + esc(item.taobaoUrl) + '" target="_blank" rel="noopener noreferrer">去淘宝 ↗</a>' +
+            '<button type="button" class="btn-ghost catalog-dialog-add">加入衣橱</button>' +
+          '</div>' +
+          '<p class="catalog-dialog-hint">复制的是淘宝搜索结果页的链接，不是某一件商品的购买链接：粘贴到浏览器或淘宝 App 后，在淘宝里挑选具体商品。淘宝可能要求先登录或验证。</p>' +
+        '</div>';
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDialog(); });
+      dlg.querySelector('.catalog-dialog-close').onclick = closeDialog;
+      dlg.querySelector('.catalog-dialog-link').onfocus = function () { this.select(); };
+      dlg.querySelector('.catalog-dialog-copy').onclick = function () { copyLink(this, item.taobaoUrl); };
+      dlg.querySelector('.catalog-dialog-add').onclick = function () { addItem(item, this); };
+      document.body.appendChild(dlg);
+      document.body.classList.add('catalog-dialog-open');
+      document.addEventListener('keydown', onKey, true);
+      dlg.querySelector('.catalog-dialog-copy').focus();
+    }
 
     function draw() {
       var filtered = ITEMS.filter(function (item) {
@@ -79,16 +156,18 @@
       var cardsHtml = filtered.length ? filtered.map(function (item) {
         var svg = root.OutfitReference ? root.OutfitReference.illustration(item) : '';
         return '<article class="catalog-card" data-id="' + esc(item.id) + '">' +
-          '<div class="catalog-thumb">' + svg + '</div>' +
-          '<div class="catalog-body">' +
-            '<div class="catalog-meta"><span class="catalog-cat">' + esc(item.category) + '</span><span class="catalog-price">约 ¥' + esc(item.price) + '</span></div>' +
-            '<h4 class="catalog-title">' + esc(item.name) + '</h4>' +
-            '<p class="catalog-shop">' + esc(item.shop) + ' · ' + esc(item.color) + ' · ' + esc(item.season) + '</p>' +
-            '<div class="catalog-actions">' +
-              '<button type="button" class="btn-primary btn-mini catalog-add" data-id="' + esc(item.id) + '">加入衣橱</button>' +
-              '<button type="button" class="btn-ghost btn-mini catalog-copy" data-url="' + esc(item.taobaoUrl) + '">复制淘宝链接</button>' +
-              '<a class="btn-ghost btn-mini" href="' + esc(item.taobaoUrl) + '" target="_blank" rel="noopener noreferrer">去淘宝 ↗</a>' +
-            '</div>' +
+          '<button type="button" class="catalog-open" data-id="' + esc(item.id) + '" aria-label="查看「' + esc(item.name) + '」详情并复制淘宝链接">' +
+            '<span class="catalog-thumb" aria-hidden="true">' + svg + '</span>' +
+            '<span class="catalog-body">' +
+              '<span class="catalog-meta"><span class="catalog-cat">' + esc(item.category) + '</span><span class="catalog-price">约 ¥' + esc(item.price) + '</span></span>' +
+              '<span class="catalog-title">' + esc(item.name) + '</span>' +
+              '<span class="catalog-shop">' + esc(item.shop) + ' · ' + esc(item.color) + ' · ' + esc(item.season) + '</span>' +
+            '</span>' +
+          '</button>' +
+          '<div class="catalog-actions">' +
+            '<button type="button" class="btn-primary btn-mini catalog-add" data-id="' + esc(item.id) + '">加入衣橱</button>' +
+            '<button type="button" class="btn-ghost btn-mini catalog-copy" data-url="' + esc(item.taobaoUrl) + '">复制淘宝链接</button>' +
+            '<a class="btn-ghost btn-mini" href="' + esc(item.taobaoUrl) + '" target="_blank" rel="noopener noreferrer">去淘宝 ↗</a>' +
           '</div>' +
         '</article>';
       }).join('') : '<p class="hint">没有找到匹配的电商参考单品，换个关键词试试。</p>';
@@ -100,30 +179,21 @@
         btn.onclick = function () { activeCat = btn.dataset.cat; draw(); };
       });
 
-      container.querySelectorAll('.catalog-copy').forEach(function (btn) {
+      container.querySelectorAll('.catalog-open').forEach(function (btn) {
         btn.onclick = function () {
-          copyText(btn.dataset.url).then(function () {
-            var old = btn.textContent;
-            btn.textContent = '已复制 ✓';
-            setTimeout(function () { btn.textContent = old; }, 1600);
-          }).catch(function () {
-            btn.textContent = '复制失败';
-          });
+          var item = ITEMS.find(function (x) { return x.id === btn.dataset.id; });
+          if (item) openDialog(item, btn);
         };
+      });
+
+      container.querySelectorAll('.catalog-copy').forEach(function (btn) {
+        btn.onclick = function () { copyLink(btn, btn.dataset.url); };
       });
 
       container.querySelectorAll('.catalog-add').forEach(function (btn) {
         btn.onclick = function () {
           var item = ITEMS.find(function (x) { return x.id === btn.dataset.id; });
-          if (!item) return;
-          if (typeof root.OutfitAppAddCatalogItem === 'function') {
-            btn.disabled = true;
-            btn.textContent = '加入中…';
-            Promise.resolve(root.OutfitAppAddCatalogItem(item)).finally(function () {
-              btn.disabled = false;
-              btn.textContent = '加入衣橱';
-            });
-          }
+          if (item) addItem(item, btn);
         };
       });
     }
