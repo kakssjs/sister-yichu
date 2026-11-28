@@ -43,6 +43,19 @@
 @media(max-width:640px){.hero-intro{top:max(130px,calc(100svh - 330px));width:calc(100% - 40px);margin-left:20px;padding:20px;border-radius:10px}.hero-intro h1{font-size:28px}.hero-intro-copy{font-size:14px}.hero-intro-actions{margin-top:18px}.hero-intro-actions a{padding:10px 13px;font-size:13px}}
 @media(max-height:540px){.hero-intro{top:110px;padding:16px 20px}.hero-intro h1{font-size:26px;margin-top:6px}.hero-intro-copy{margin-top:8px;font-size:13px;line-height:1.6}.hero-intro-actions{margin-top:12px}}
 @media print{.hero-intro{display:none}}
+
+/* Stable mobile stages preserve desktop choreography on narrow screens. */
+@supports(height:100svh){#background-wrapper{height:100svh}.hero-spacer{height:250svh}.js-ready .looks{height:calc(100svh + var(--look-scroll-px,3400px));margin-top:-100svh;background:linear-gradient(to bottom,transparent 100svh,var(--olive) 100svh)}.js-ready .looks-stage{height:100svh}}
+@media(max-width:768px){
+.bg-frame{object-position:var(--pos,57%) 24%}
+.js-ready .looks-symbol{font-size:clamp(120px,34vw,230px)}
+.look-card img{object-position:var(--pos,50%) var(--posy,12%)}
+.look-info{left:16px;right:16px;bottom:82px;gap:6px}.info-cell{font-size:14px;padding:10px 12px}
+.js-ready .looks-cta{bottom:max(18px,env(safe-area-inset-bottom));min-height:48px;font-size:15px}
+.manifesto{--pscale:.38;padding:150px 22px 180px}.manifesto-text{gap:30px}.manifesto-text p{font-size:clamp(25px,6.6vw,36px);line-height:1.6;text-indent:0;letter-spacing:.01em;-webkit-text-stroke:.13em var(--olive)}
+.item-coat{top:0;left:-4%;width:110px}.item-vest{top:15%;left:78%;width:94px}.item-beret{top:34%;left:-4%;width:108px}.item-bag{top:49%;left:73%;width:98px}.item-skirt{top:65%;left:-6%;width:120px}.item-scarf{top:78%;left:80%;width:90px}.item-boots{top:90%;left:10%;width:85px}
+.looks-track{touch-action:pan-y}.feature-row{gap:28px}.feature-copy h3{font-size:30px;line-height:1.3}.feature-copy>p{font-size:16px;line-height:1.85}.section{padding:96px 20px}.feature-visual{width:100%}
+}
 </style>
 </head>
 <body>
