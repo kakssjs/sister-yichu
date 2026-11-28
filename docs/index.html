@@ -21,6 +21,11 @@
   <script src="./outfit-independent/public/style-guide.js" defer></script>
   <script src="./outfit-independent/public/outfit-plan.js" defer></script>
   <script src="./outfit-independent/public/garment-rules.js" defer></script>
+  <!-- 参考衣橱：和完整 App 同一份目录数据、渲染与复制逻辑；缩略图是 look-reference.js 画的款式轮廓 -->
+  <script src="./outfit-independent/public/shopping.js" defer></script>
+  <script src="./outfit-independent/public/look-reference.js" defer></script>
+  <script src="./outfit-independent/public/shopping-catalog-data.js" defer></script>
+  <script src="./outfit-independent/public/shopping-catalog.js" defer></script>
   <script src="./homepage/store.js" defer></script>
   <script src="./homepage/home.js" defer></script>
 </head>
@@ -76,6 +81,7 @@
       <a class="cell" href="#features">功能</a>
       <a class="cell" href="#styles">风格</a>
       <a class="cell" href="#closet">我的衣橱</a>
+      <a class="cell" href="#catalog">参考衣橱</a>
       <a class="cell" href="#faq">常见问题</a>
       <a class="cell" href="./download.html">下载</a>
       <a class="cell" href="./login.html" data-guest>登录</a>
@@ -383,11 +389,33 @@
           </div>
         </article>
 
+        <article class="feature-row catalog-row" id="catalog" aria-labelledby="catalogTitle">
+          <div class="feature-copy reveal">
+            <p class="feature-kicker"><span>05</span>参考衣橱</p>
+            <h3 id="catalogTitle">缺的那一件，先在这里挑。</h3>
+            <p>和完整 App 同一份电商参考目录：约 256 件常见单品，按类别筛选，也能搜品牌、风格或价位。点一件看详情，复制淘宝链接去淘宝里挑；登录后可以把它加入自己的衣橱，马上参与看天穿衣和自己滑着搭。</p>
+          </div>
+          <div class="catalog-section reveal" id="catalogSection">
+            <p class="form-gate" data-guest><svg aria-hidden="true"><use href="#i-lock"/></svg><span><a href="./login.html">登录</a>或<a href="./register.html">注册</a>后，可以把参考单品加入你的衣橱；不登录也能浏览、搜索和复制淘宝链接。</span></p>
+            <div class="catalog-toolbar">
+              <div class="catalog-chips" role="group" aria-label="按类别筛选参考单品"></div>
+              <input type="search" class="catalog-search" placeholder="搜索单品、品牌或风格（如：优衣库、学院、乐福鞋）" aria-label="搜索参考单品">
+            </div>
+            <div class="catalog-grid"></div>
+            <div class="catalog-more" hidden>
+              <span class="catalog-count" role="status" aria-live="polite"></span>
+              <button type="button" class="btn-ghost catalog-more-btn">显示更多</button>
+            </div>
+            <p class="catalog-disclaimer">品牌和价位档只是参考，没有逐件核对是否在售；每件的链接都是淘宝搜索页，不是某一件商品的购买链接。缩略图是程序画的款式轮廓，不是商品照片。</p>
+            <noscript><p class="noscript">开启 JavaScript 后才能浏览参考衣橱。</p></noscript>
+          </div>
+        </article>
+
         <div class="more" aria-labelledby="moreTitle">
           <h3 id="moreTitle" class="reveal">还有这些，让每天更省心</h3>
           <div class="more-grid">
             <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-heart"/></svg></span><h4>收藏与参考图</h4><p>看天穿衣和自己滑着搭的结果都能一键收藏，也能导出成一张参考图，出门前照着穿。</p></article>
-            <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-cart"/></svg></span><h4>补齐缺的那一件</h4><p>衣橱缺什么就标出「待补」和款式建议，点一下去淘宝搜索这一款。</p></article>
+            <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-cart"/></svg></span><h4>补齐缺的那一件</h4><p>衣橱缺什么就标出「待补」和款式建议，点一下去淘宝搜索这一款；也可以到<a href="#catalog">参考衣橱</a>里挑一件。</p></article>
             <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-backup"/></svg></span><h4>备份与换设备</h4><p>导出一个含照片和档案的备份文件，在新手机或新电脑上登录后导入，衣橱原样回来。</p></article>
             <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-phone"/></svg></span><h4>手机电脑都能用</h4><p>同一个网页：手机上直接拍照入橱，电脑上看大图慢慢挑。不用下载任何 App。</p></article>
             <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-user"/></svg></span><h4>一家人各用各的</h4><p>每人注册一个本机账号，衣橱、收藏和个人档案互不打扰；不需要手机号，也不需要邮箱。</p></article>
@@ -474,6 +502,7 @@
         <a class="cell" href="#features">功能</a>
         <a class="cell" href="#styles">风格</a>
         <a class="cell" href="#closet">我的衣橱</a>
+        <a class="cell" href="#catalog">参考衣橱</a>
         <a class="cell" href="#privacy">隐私</a>
         <a class="cell" href="#faq">常见问题</a>
         <a class="cell" href="./login.html">登录</a>

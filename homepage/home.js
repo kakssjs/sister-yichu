@@ -926,6 +926,32 @@
     }).catch(function(err){items.forEach(release);closetNote('导入失败：'+(err&&err.message&&!/JSON/.test(err.message)?err.message:'文件无法读取'));});
   });
 
+  /* ---------- 05 参考衣橱：完整 App 的 shopping-catalog.js 负责目录数据、筛选、搜索、分页、详情浮层和复制淘宝链接；
+     这里只接上「加入衣橱」：存进当前账号的本机衣橱，和拍照入橱保存的单品同一种记录 ---------- */
+  var toastEl=null,toastTimer=null;
+  /* 轻提示：浮在页面最上层（详情浮层打开时也看得见），几秒后自动消失 */
+  function toast(text,error){
+    if(!toastEl){toastEl=doc.createElement('p');toastEl.className='web-toast';toastEl.setAttribute('role','status');toastEl.setAttribute('aria-live','polite');doc.body.appendChild(toastEl);}
+    toastEl.textContent=text;toastEl.classList.toggle('is-error',!!error);toastEl.classList.add('is-on');
+    clearTimeout(toastTimer);toastTimer=setTimeout(function(){toastEl.classList.remove('is-on');},4200);
+  }
+  window.OutfitAppAddCatalogItem=function(entry){
+    if(!me){toast('登录或注册后，才能把参考单品加入你的衣橱（右上角就能登录）',true);return;}
+    var name=String(entry.name||'').trim().slice(0,40),note=[entry.shop,entry.price?'参考价¥'+entry.price:(entry.tier||''),entry.note].filter(Boolean).join(' · ').slice(0,60);
+    if(mine.some(function(i){return i.name===name&&i.note===note;})){toast('「'+name+'」已经在'+me.nickname+'的衣橱里了');return;}
+    var hex=window.OutfitReference&&typeof OutfitReference.color==='function'?String(OutfitReference.color(entry)).toLowerCase():'';
+    var item={id:Store.newId('u'),owner:me.id,created:Date.now(),image:null,original:null,name:name,
+      category:CATEGORIES.indexOf(entry.category)>=0?entry.category:'其他',season:SEASONS.indexOf(entry.season)>=0?entry.season:'四季',
+      color:String(entry.color||'').trim().slice(0,16),hex:/^#[0-9a-f]{6}$/.test(hex)?hex:'#d8d1c6',note:note,
+      tags:(Array.isArray(entry.tags)?entry.tags:[]).slice(0,8).map(function(t){return String(t).slice(0,12);})};
+    return Store.put('items',record(item)).then(function(){
+      mine.push(item);source='mine';closetView='mine';
+      refreshAll(true);askPersist();
+      toast('已加入'+me.nickname+'的衣橱：「'+name+'」，现在共 '+mine.length+' 件');
+    },function(err){toast('加入失败：'+(err&&err.message||'浏览器拒绝了保存，可能是存储空间不足'),true);});
+  };
+  if(window.OutfitCatalog&&$('catalogSection'))window.OutfitCatalog.render($('catalogSection'));
+
   /* 衣橱换了来源或有增减：重建索引、三行滑动、规则搭配和衣橱面板 */
   function refreshAll(fade){
     reindex();

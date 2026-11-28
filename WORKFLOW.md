@@ -137,6 +137,7 @@ flowchart LR
 | 拍照入橱 | 选照片 → 缩小并取主色 → 首次征得同意后下载模型 → `recognize.js` 在浏览器里分割、抠白底图、识别款式 → 自动填写（手动改过的项不覆盖）→ 可改回原图 → 保存（白底图为主图，原图另存） | 同一份 `garment-rules.js`、同版本模型，识别结果与 App 一致 |
 | 看天穿衣 / 自己滑着搭 | `outfit-plan.js` 在浏览器里运行；登录后默认用档案里排在最前的常穿风格 | 与 App 的本地规则相同；网页版没有文字 AI |
 | 收藏与参考图 | 收藏只存单品编号和当时的名字；收藏和当前三行搭配都能画成 1080×1350 PNG 下载 | 对应 App 的收藏参考板 |
+| 参考衣橱 | 主页「05 参考衣橱」：筛选、搜索、每次 24 件分页、详情浮层、复制淘宝搜索链接；登录后「加入衣橱」存成一件没有照片的单品（备注写店铺、价格或价位档），名字和备注都相同的不重复加入；手机上卡片只留图和文字，操作在详情里 | 同一份 `shopping-catalog.js` / `shopping-catalog-data.js` / `look-reference.js` / `shopping.js`；网页版通过 `OutfitAppAddCatalogItem` 接入本机衣橱 |
 | 个人档案 | 性别、身高、体重、身形、肤色、发色、常穿风格、面部参考照片；在看天穿衣里显示成「我的参考」 | 字段与 App 一致；网页版没有本人试穿 |
 | 备份 | 导出当前账号的单品（含白底图与原图）、收藏和档案（第 2 版 JSON）；导入到当前账号，逐项校验，编号与这台设备上别的账号冲突时换新编号，不覆盖别人的数据 | 格式与 App 的备份不同，两边不能互相导入 |
 | 删除账号 | 需要当前密码，点两次确认，连同这个账号的单品、收藏和档案一起删除 | — |
@@ -203,7 +204,7 @@ npm start                                # 或 node launch.cjs（显示局域网
 
 ### 3.5 项目主页开发
 
-1. 主页就是网页版，打开就能用：由 `index.html`、`login.html`、`register.html` 和 `homepage/` 下的 `home.css`、`home.js`、`store.js`、`account.js`、`recognize.js`、`clip-type-vectors.json` 组成，并加载 App 的 `style-guide.js`、`outfit-plan.js`、`garment-rules.js` 和 `icon.svg`；照片都在 `homepage/photos/`，除自动识别外预览不需要联网（Inter Tight 字体加载失败时回落到系统字体）。账号、衣服、收藏和档案存在浏览器 IndexedDB 的 `weave-fit-web` 数据库里，识别模型在 Cache Storage 的 `transformers-cache` 里，调试时可在开发者工具的「应用」面板查看或清空。
+1. 主页就是网页版，打开就能用：由 `index.html`、`login.html`、`register.html` 和 `homepage/` 下的 `home.css`、`home.js`、`store.js`、`account.js`、`recognize.js`、`clip-type-vectors.json` 组成，并加载 App 的 `style-guide.js`、`outfit-plan.js`、`garment-rules.js`、参考衣橱用的 `shopping.js`、`look-reference.js`、`shopping-catalog-data.js`、`shopping-catalog.js` 和 `icon.svg`（这些文件改了，App 和网页版同时生效）；照片都在 `homepage/photos/`，除自动识别外预览不需要联网（Inter Tight 字体加载失败时回落到系统字体）。账号、衣服、收藏和档案存在浏览器 IndexedDB 的 `weave-fit-web` 数据库里，识别模型在 Cache Storage 的 `transformers-cache` 里，调试时可在开发者工具的「应用」面板查看或清空。
 2. 在仓库根目录启动静态服务器预览：
 
    ```sh
