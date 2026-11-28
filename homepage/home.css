@@ -407,8 +407,12 @@ button.app-btn.dark:hover{background:#000}
 .catalog-card:hover,.catalog-card:focus-within{border-color:var(--olive);box-shadow:var(--shadow-sm)}
 .catalog-open{display:flex;flex-direction:column;flex:1;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .catalog-open:focus-visible{outline:2.5px solid var(--olive);outline-offset:-3px}
-.catalog-thumb{display:grid;place-items:center;aspect-ratio:4/3;background:var(--tile)}
-.catalog-thumb svg{width:58%;height:auto;max-height:86%}
+/* 竖版 4:5：真人穿搭照片看得到整套穿法；没有照片的单品，款式轮廓居中放在同样大小的格子里 */
+.catalog-thumb{position:relative;display:grid;place-items:center;aspect-ratio:4/5;overflow:hidden;background:var(--tile)}
+.catalog-thumb svg{width:62%;height:auto;max-height:72%}
+.catalog-thumb img{width:100%;height:100%;object-fit:cover;transition:transform .6s var(--ease)}
+.catalog-card:hover .catalog-thumb img{transform:scale(1.03)}
+.catalog-photo-tag{position:absolute;left:8px;bottom:8px;padding:2px 7px;border-radius:3px;background:rgba(27,25,22,.62);color:#fffdf8;font-size:11px;line-height:1.5;pointer-events:none}
 .catalog-body{display:flex;flex-direction:column;gap:4px;padding:12px 12px 10px}
 .catalog-meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;line-height:1.4}
 .catalog-cat{color:var(--olive);font-weight:600}
@@ -438,6 +442,10 @@ button.app-btn.dark:hover{background:#000}
 .catalog-dialog-close:hover{background:var(--olive);color:var(--ivory)}
 .catalog-dialog-visual{display:grid;place-items:center;height:190px;margin:0 0 16px;border-radius:4px;background:var(--tile)}
 .catalog-dialog-visual svg{width:auto;height:86%}
+.catalog-dialog-visual.has-photo{height:min(52vh,420px);overflow:hidden}
+.catalog-dialog-visual img{width:auto;max-width:100%;height:100%;object-fit:cover}
+.catalog-dialog-credit{margin:-8px 0 14px;color:#736b5e;font-size:12.5px;line-height:1.6}
+.catalog-dialog-credit a{color:var(--olive-deep);font-weight:600;text-underline-offset:3px}
 .catalog-dialog-panel h3{margin-right:44px;font:600 22px/1.35 var(--font);letter-spacing:0}
 .catalog-dialog-meta{margin-top:6px;color:var(--muted);font-size:13.5px;line-height:1.6}
 .catalog-dialog-price{margin-top:10px;color:var(--olive-deep);font-size:14px;font-weight:600;line-height:1.6}
@@ -654,6 +662,7 @@ button.app-btn.dark:hover{background:#000}
   .catalog-dialog{padding:12px}
   .catalog-dialog-panel{padding:22px 18px}
   .catalog-dialog-visual{height:150px}
+  .catalog-dialog-visual.has-photo{height:min(42vh,340px)}
 }
 @media (max-width:480px){
   .bottom-title-text{font-size:28px}

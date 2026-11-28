@@ -122,6 +122,9 @@ function createApp(options = {}) {
   }
   const llmConfigured = () => !!(config.LLM_API_BASE && config.LLM_API_KEY && config.LLM_MODEL);
   const staticFiles = new Set(fs.readdirSync(path.join(__dirname,'public')).filter(f => /\.(html|js|css|png|jpe?g|svg|webmanifest)$/.test(f)));
+  /* 参考衣橱的真人穿搭照片在 public/catalog-photos/ 子目录：同样只放行启动时清单里的文件，按完整路径匹配 */
+  const catalogPhotoDir = path.join(__dirname,'public','catalog-photos');
+  if (fs.existsSync(catalogPhotoDir)) for (const f of fs.readdirSync(catalogPhotoDir)) if (/^[0-9]+-[0-9a-f]+\.jpg$/.test(f)) staticFiles.add('catalog-photos/'+f);
   const mime = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.webmanifest':'application/manifest+json' };
   const server = http.createServer(async (req,res) => {
     res.setHeader('X-Content-Type-Options','nosniff');

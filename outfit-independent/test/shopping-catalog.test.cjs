@@ -30,7 +30,8 @@ test('every catalog item can be saved to the wardrobe: it passes the same field 
 test('generated items never show an invented price; hand-written ones keep their reference price; both say the page is authoritative',async t=>{
  const {w,doc,section}=fixture(t),generated=w.OutfitCatalog.items.filter(i=>!i.price);
  assert.ok(generated.length>=200);assert.ok(generated.every(i=>['平价档','中档价位','偏高价位'].includes(i.tier)),'generated items carry only a price tier');
- assert.equal(w.OutfitCatalog.items.filter(i=>i.price).length,20,'only the 20 hand-written items have a number');
+ const handWritten=w.OutfitCatalog.items.filter(i=>/^cat-/.test(i.id));assert.ok(handWritten.length>=15,'hand-written items are still there');
+ assert.equal(w.OutfitCatalog.items.filter(i=>i.price).length,handWritten.length,'only the hand-written items have a number');
  const cards=[...section.querySelectorAll('.catalog-price')].map(n=>n.textContent);assert.ok(cards.some(t=>/^约 ¥\d+$/.test(t)),'hand-written price shows as 约 ¥');assert.ok(!cards.some(t=>/¥\d+-\d+/.test(t)),'no invented range');
  const tier=[...section.querySelectorAll('.catalog-open')].find(b=>/平价档|中档价位|偏高价位/.test(b.textContent));tier.click();
  assert.match(doc.querySelector('.catalog-dialog-price').textContent,/没有具体价格.*以淘宝页面为准/);
@@ -61,7 +62,7 @@ test('every catalog item has a Taobao search link, and clicking a card opens a d
  assert.equal(dlg.querySelector('[role=dialog]').getAttribute('aria-modal'),'true');
  const first=w.OutfitCatalog.items[0];
  assert.ok(dlg.textContent.includes(first.name));assert.ok(dlg.textContent.includes('不是某一件商品的购买链接'));
- assert.equal(dlg.querySelector('.catalog-dialog-link').value,first.taobaoUrl);assert.equal(dlg.querySelector('a[href]').getAttribute('href'),first.taobaoUrl);
+ assert.equal(dlg.querySelector('.catalog-dialog-link').value,first.taobaoUrl);assert.equal(dlg.querySelector('.catalog-dialog-actions a[href]').getAttribute('href'),first.taobaoUrl);
  assert.equal(doc.activeElement,dlg.querySelector('.catalog-dialog-copy'),'focus moves into the dialog');
  const copy=dlg.querySelector('.catalog-dialog-copy');copy.click();
  await wait(()=>copied.length===1&&/已复制/.test(copy.textContent));assert.equal(copied[0],first.taobaoUrl);
@@ -92,4 +93,32 @@ test('the offline cache and the page both know the catalog script and its genera
  assert.match(read('sw.js'),/'\/shopping-catalog\.js': true/);assert.match(read('sw.js'),/'\/shopping-catalog-data\.js': true/);
  const html=read('index.html'),data=html.indexOf('shopping-catalog-data.js'),code=html.indexOf('shopping-catalog.js"');
  assert.ok(data>0&&code>0&&data<code,'the data script must load before the catalog script');
+});
+test('every top shows a real reference photo (on disk, credited, not reused) on the card and in the dialog; other categories keep the outline',async t=>{
+ const {w,section,doc}=fixture(t),items=w.OutfitCatalog.items,dir=path.join(__dirname,'../public/catalog-photos');
+ const tops=items.filter(i=>i.category==='上装');assert.ok(tops.length>=15,'tops are still stocked');
+ for(const i of tops){assert.match(i.photo||'',/^\d+-[0-9a-f]+$/,i.id+' has a photo id');assert.ok(fs.existsSync(path.join(dir,i.photo+'.jpg')),i.id+' photo file exists');assert.ok(i.by&&i.page,i.id+' has a photographer and source page');}
+ const used=new Set(items.filter(i=>i.photo).map(i=>i.photo));
+ assert.equal(used.size,items.filter(i=>i.photo).length,'no photo is used for two items');
+ assert.deepEqual(fs.readdirSync(dir).filter(f=>f.endsWith('.jpg')).sort(),[...used].map(p=>p+'.jpg').sort(),'every photo file is used, none is missing');
+ const first=items[0],card=section.querySelector('.catalog-card');assert.ok(first.photo,'the first card is a top with a photo');
+ assert.equal(card.querySelector('.catalog-thumb img').getAttribute('src'),'catalog-photos/'+first.photo+'.jpg');assert.match(card.querySelector('.catalog-thumb').textContent,/参考照片/);
+ card.querySelector('.catalog-open').click();
+ const credit=doc.querySelector('.catalog-dialog-credit');assert.match(credit.textContent,/款式参考照片，非该商品实拍/);assert.ok(credit.textContent.includes(first.by));
+ assert.equal(credit.querySelector('a').getAttribute('href'),'https://unsplash.com/photos/'+encodeURIComponent(first.page));
+ assert.ok(doc.querySelector('.catalog-dialog-visual.has-photo img'),'the dialog shows the photo');
+ doc.querySelector('.catalog-dialog-close').click();
+ [...section.querySelectorAll('.catalog-chips .chip')].find(b=>b.textContent==='鞋履').click();
+ const shoe=items.find(i=>i.id===section.querySelector('.catalog-card').dataset.id);
+ if(!shoe.photo)assert.ok(section.querySelector('.catalog-card .catalog-thumb svg'),'items without a photo keep the drawn outline');
+});
+test('the App server serves the catalog photos and nothing else from that folder',async t=>{
+ const {createApp}=require('../server.cjs'),os=require('node:os');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'outfit-catalog-photo-test-')),app=createApp({dataDir:dir,env:{LLM_API_BASE:'',LLM_API_KEY:'',LLM_MODEL:''}});
+ await new Promise(r=>app.server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+app.server.address().port;
+ t.after(async()=>{await app.close();fs.rmSync(dir,{recursive:true,force:true});});
+ const file=fs.readdirSync(path.join(__dirname,'../public/catalog-photos')).find(f=>f.endsWith('.jpg'));
+ const ok=await fetch(base+'/catalog-photos/'+file);assert.equal(ok.status,200);assert.equal(ok.headers.get('content-type'),'image/jpeg');
+ assert.deepEqual([...new Uint8Array(await ok.arrayBuffer()).slice(0,3)],[255,216,255]);
+ for(const p of ['/catalog-photos/missing.jpg','/catalog-photos/%2e%2e%2fserver.cjs','/catalog-photos/'])assert.equal((await fetch(base+p)).status,404,p);
 });

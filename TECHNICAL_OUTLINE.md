@@ -93,8 +93,8 @@ flowchart LR
 | `look-reference.js` | 单品颜色、轮廓示意、搭配板与海报 SVG；待补单品一律用程序绘制的款式轮廓，不使用照片 |
 | `look.js` | 导出搭配参考图（嵌入本人照片） |
 | `shopping.js` | 补购：淘宝搜索链接与商品卡；每个入口的「复制链接」「加入清单」，以及搭配结果页的选购清单（内存中，按 plan 对象隔离，换一套或切换账号即清空）；剪贴板接口不可用时退回隐藏文本框，仍失败则弹出链接；对外暴露 `OutfitShopping.copy` 供目录复用 |
-| `shopping-catalog.js` | 衣橱页「购物网站现款参考衣橱」：目录共约 250 件，由 20 件手写条目（有具体参考价）和 `shopping-catalog-data.js` 里生成的条目（只有价位档）合并而成；按类别筛选、搜索（含品牌），每次显示 24 件，「显示更多」翻页；点卡片打开详情浮层，浮层里复制或打开淘宝搜索链接、加入衣橱。链接都是 `s.taobao.com` 搜索页，不调用任何接口 |
-| `shopping-catalog-data.js` | 由 `scripts/build-catalog.cjs` 生成（约 236 件，不要手改）：品牌、颜色、款式、季节、风格标签、店铺名和价位档（平价档 / 中档价位 / 偏高价位）。品牌是按大众认知挑选的，没有逐件联网核对是否在售，所以不写具体价格 |
+| `shopping-catalog.js` | 衣橱页「购物网站现款参考衣橱」：目录共约 235 件，由 17 件手写条目（有具体参考价）和 `shopping-catalog-data.js` 里生成的条目（只有价位档）合并而成，有照片的排在前面；上装显示 `catalog-photos/` 里的真人穿搭参考照片（路径按本脚本所在目录算，App 与网页版通用），详情里注明摄影师和原图页，其余类别用 `look-reference.js` 的款式轮廓；按类别筛选、搜索（含品牌），每次显示 24 件，「显示更多」翻页；点卡片打开详情浮层，浮层里复制或打开淘宝搜索链接、加入衣橱。链接都是 `s.taobao.com` 搜索页，不调用任何接口 |
+| `shopping-catalog-data.js` | 由 `scripts/build-catalog.cjs` 生成（约 218 件，不要手改）：品牌、颜色、款式、季节、风格标签、店铺名和价位档（平价档 / 中档价位 / 偏高价位），有照片的单品另带 `photo`、`page`、`by`。品牌是按大众认知挑选的，没有逐件联网核对是否在售，所以不写具体价格 |
 | `taobao-connect.html` · `taobao-connect.js` | 淘宝联盟应用连接页 |
 | `pwa.js` · `sw.js` · `manifest.webmanifest` | 安装与离线静态缓存 |
 | 图片 | 图标，四季风格图 `style-source-*.jpg` |
@@ -266,7 +266,7 @@ CREATE TABLE imports(owner TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(owne
 | 02 看天穿衣 | 季节（套用 `seasonDefaults` 的示例温度）、实际温度（−10…40°C）、天气、10 种风格、9 种场合 → `OutfitPlanner.suggest`，与 App 同一套规则，用当前选中的衣橱；登录后风格默认取个人档案里排在最前的常穿风格，并显示「我的参考」（面部参考照片与档案摘要）。缺少的单品显示衣架占位和淘宝搜索链接。「换一套」递增 `variant`，「收藏」存下这一套，「拿去自己调整」把方案放进下一块 |
 | 03 自己滑着搭 | 「上装 / 外套」「下装」「鞋子」三行（与 App 相同），支持滑动、按钮、方向键与 Home / End、随机、重置、收藏和导出参考图；衣橱变化时重建，能保留的选择按单品保留；某一行没有单品时提示去添加。按看天穿衣当前的温度用 `unsuitable()` 检查，只提醒不替换 |
 | 04 我的衣橱 | 左侧切换我的衣橱 / 示例衣橱 / 搭配收藏 / 个人档案：选哪个衣橱，看天穿衣和自己滑着搭就用哪个（我的衣橱为空时仍用示例衣橱）。我的单品点一下回到 01 修改；示例单品点一下放进三行滑动；收藏可以放进自己搭、导出参考图或删除。个人档案字段与 App 一致，保存前逐项校验；「账号与安全」里修改密码、换找回码、删除账号、退出 |
-| 05 参考衣橱 | 完整 App 的 `shopping-catalog.js` 渲染（`OutfitCatalog.render`）：20 件手写 + 236 件 `build-catalog.cjs` 生成的条目，类别筛选、搜索（名称、颜色、店铺、品牌、价位档、标签）、每次 24 件「显示更多」、详情浮层（焦点留在浮层里，Esc / 关闭 / 点背景关闭，打开时锁住页面滚动）、复制淘宝搜索链接（`OutfitShopping.copy`：剪贴板 → 隐藏文本框 → 弹出链接）。缩略图是 `look-reference.js` 画的款式轮廓。「加入衣橱」调用 `window.OutfitAppAddCatalogItem`：网页版要求登录，名字和备注都相同的不重复加入，存成没有照片的单品（主色色块取 `OutfitReference.color`），然后切到我的衣橱并刷新搭配；结果用页面底部的轻提示显示。≤640px 时卡片只留图和文字 |
+| 05 参考衣橱 | 完整 App 的 `shopping-catalog.js` 渲染（`OutfitCatalog.render`）：17 件手写 + 218 件 `build-catalog.cjs` 生成的条目（上装都有真人穿搭参考照片，排在前面），类别筛选、搜索（名称、颜色、店铺、品牌、价位档、标签）、每次 24 件「显示更多」、详情浮层（焦点留在浮层里，Esc / 关闭 / 点背景关闭，打开时锁住页面滚动）、复制淘宝搜索链接（`OutfitShopping.copy`：剪贴板 → 隐藏文本框 → 弹出链接）。缩略图是 4:5 竖图：上装是 `outfit-independent/public/catalog-photos/` 里的真人穿搭参考照片（带「参考照片」标签，详情里注明摄影师），其余类别暂用 `look-reference.js` 画的款式轮廓。「加入衣橱」调用 `window.OutfitAppAddCatalogItem`：网页版要求登录，名字和备注都相同的不重复加入，存成没有照片的单品（主色色块取 `OutfitReference.color`），然后切到我的衣橱并刷新搭配；结果用页面底部的轻提示显示。≤640px 时卡片只留图和文字 |
 | 参考图 | canvas 画成 1080×1350 PNG：品牌与日期胶囊、场景说明、一到四件单品（白底格子，没有照片或已删除的单品画成色块和名字）、署名；文字超宽时截断 |
 | 备份 | 导出当前账号的单品（白底图与原图转成 data URL）、收藏和档案（含面部参考照片），第 2 版 JSON；导入到当前账号：只接受 jpeg / png / webp 的 data URL，单品与收藏各最多 2000 条，档案只取已知字段且只在当前档案为空时导入；编号已被这台设备上别的账号使用时换新编号并同步改写收藏里的引用，同一账号再次导入同一份备份则原地更新 |
 | 页脚署名 | 由 `closet` 生成 18 条示例单品照片署名：单品名链接到 Unsplash 原图页，并注明摄影师 |
@@ -333,7 +333,7 @@ CREATE TABLE imports(owner TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(owne
 | `scripts/setup-item-recognizer.cjs` | 下载单品识别模型 |
 | `scripts/export-type-vectors.cjs` | `node scripts/export-type-vectors.cjs [模型目录]`：用本机 CLIP 模型为 `garment-rules.js` 的 44 个款式生成文字向量，写入网页版的 `homepage/clip-type-vectors.json` |
 | `scripts/prepare-import.cjs` | `node scripts/prepare-import.cjs <导出目录> <输出.json>`：把旧网站的单用户导出（`profiles.json`、`wardrobe_items.json`、`outfits.json`、`images/`）转换为备份格式 |
-| `scripts/build-catalog.cjs` | `node scripts/build-catalog.cjs`：按脚本里的「品牌 × 款式 × 颜色」表生成 `public/shopping-catalog-data.js`，生成前逐件校验类别、季节、名称与颜色长度、价位档，不合格就不写文件；输出可复现。要增删款式，改脚本里的表再运行，不要手改生成的文件 |
+| `scripts/build-catalog.cjs` | `node scripts/build-catalog.cjs`：按脚本里的「品牌 × 款式 × 颜色」表生成 `public/shopping-catalog-data.js`，生成前逐件校验类别、季节、名称与颜色长度、价位档，以及 `PHOTOS` 里登记的照片对应的单品和照片文件都存在，不合格就不写文件；`PHOTO_ONLY` 里的类别（目前是上装）没有照片的单品不收录，编号在删除之前分配、其余单品编号不变；输出可复现。要增删款式，改脚本里的表再运行，不要手改生成的文件 |
 | `scripts/fashn-inference.py` | 本机 FASHN VTON 推理，由 `fashn-local.cjs` 调用 |
 | `scripts/preview-test.cjs` | 启动隔离的浏览器检查实例，不打开或复制用户数据库 |
 | `scripts/public-host.cjs` · `public-bridge.cjs` · `stop-public.cjs` | 公网测试入口（默认停用） |

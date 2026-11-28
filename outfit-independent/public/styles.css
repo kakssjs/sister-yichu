@@ -706,8 +706,11 @@ label.lbl:first-of-type{margin-top:0}
 .catalog-open { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; cursor: pointer; border-radius: 10px; }
 .catalog-open:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .catalog-body { display: flex; flex-direction: column; gap: 4px; }
-.catalog-thumb { height: 110px; display: flex; align-items: center; justify-content: center; background: var(--panel-3); border-radius: 10px; overflow: hidden; }
+/* 竖版 4:5：上装是真人穿搭参考照片，看得到整套穿法；没有照片的单品，款式轮廓居中放在同样大小的格子里 */
+.catalog-thumb { position: relative; aspect-ratio: 4 / 5; display: flex; align-items: center; justify-content: center; background: var(--panel-3); border-radius: 10px; overflow: hidden; }
 .catalog-thumb svg { width: 96px; height: 96px; }
+.catalog-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.catalog-photo-tag { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(27, 25, 22, .62); color: #fff; font-size: 11px; line-height: 1.5; pointer-events: none; }
 .catalog-meta { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
 .catalog-price { font-weight: 600; color: var(--accent-ink); }
 .catalog-title { font-size: 0.95rem; font-weight: 700; line-height: 1.35; }
@@ -726,6 +729,9 @@ body.catalog-dialog-open { overflow: hidden; }
 .catalog-dialog-close:hover { background: var(--panel-3); color: var(--text); }
 .catalog-dialog-visual { height: 170px; margin: 6px 0 14px; display: flex; align-items: center; justify-content: center; background: var(--panel-3); border-radius: 16px; }
 .catalog-dialog-visual svg { width: 150px; height: 150px; }
+.catalog-dialog-visual.has-photo { height: min(50vh, 380px); overflow: hidden; }
+.catalog-dialog-visual img { width: auto; max-width: 100%; height: 100%; object-fit: cover; }
+.catalog-dialog-credit { margin: -6px 0 10px; font-size: 12px; line-height: 1.6; color: var(--muted); }
 .catalog-dialog-panel h3 { margin: 0 44px 6px 0; font-size: 18px; line-height: 1.4; }
 .catalog-dialog-meta { margin: 0; font-size: 12.5px; color: var(--muted); }
 .catalog-dialog-price { margin: 8px 0 0; font-size: 14px; font-weight: 700; color: var(--accent-ink); }

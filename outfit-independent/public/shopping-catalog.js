@@ -12,12 +12,11 @@
     return 'https://s.taobao.com/search?q=' + encodeURIComponent(String(q || '').trim());
   }
 
+  /* 上装都配了真人穿搭参考照片（photo / page / by，见 scripts/build-catalog.cjs 的 PHOTOS 说明）；
+     2026-11-28 起上装没有同款式、同颜色真实照片的单品不再收录，原来的 cat-1、cat-4、cat-5 因此删除，其余编号不变 */
   var ITEMS = [
-    { id: 'cat-1', name: '优衣库 罗纹船领短袖T恤', category: '上装', color: '米白', season: '春夏', tags: ['极简', '通勤', '纯色'], shop: 'UNIQLO 优衣库官方旗舰店', price: '79', note: '领口挺括不垮，单穿内搭皆宜', taobaoUrl: tbSearch('优衣库 罗纹船领短袖T恤 女') },
-    { id: 'cat-2', name: '优衣库 精纺美利奴圆领针织衫', category: '上装', color: '奶白', season: '春秋', tags: ['极简', '学院', '针织'], shop: 'UNIQLO 优衣库官方旗舰店', price: '199', note: '细腻羊毛针织，适合叠穿衬衫', taobaoUrl: tbSearch('优衣库 精纺美利奴圆领针织衫 女') },
-    { id: 'cat-3', name: 'UR 复古格纹长袖衬衫', category: '上装', color: '浅蓝', season: '春秋', tags: ['学院', '复古', '衬衫'], shop: 'URBAN REVIVO 官方旗舰店', price: '229', note: '宽松学院风版型，可作外搭', taobaoUrl: tbSearch('UR 复古格纹长袖衬衫 女') },
-    { id: 'cat-4', name: 'Brandy Melville 短款针织开衫', category: '上装', color: '酒红', season: '春秋', tags: ['甜酷', '学院', '针织'], shop: 'Brandy Melville 旗舰店', price: '185', note: '显高短款比例，配高腰下装', taobaoUrl: tbSearch('Brandy Melville 短款针织开衫 酒红') },
-    { id: 'cat-5', name: 'Mo&Co 垂感缎面长袖衬衫', category: '上装', color: '米白', season: '四季', tags: ['轻熟', '通勤', '约会'], shop: 'Mo&Co 官方旗舰店', price: '499', note: '柔滑垂坠感，适合职场与约会', taobaoUrl: tbSearch('Mo&Co 缎面长袖衬衫 米白') },
+    { id: 'cat-2', name: '优衣库 精纺美利奴圆领针织衫', category: '上装', color: '奶白', season: '春秋', tags: ['极简', '学院', '针织'], shop: 'UNIQLO 优衣库官方旗舰店', price: '199', note: '细腻羊毛针织，适合叠穿衬衫', taobaoUrl: tbSearch('优衣库 精纺美利奴圆领针织衫 女'), photo: '1578795024466-26f49b4d23f6', page: 'portrait-photography-of-woman-wearing-white-sweater-and-blue-denim-jeans-ahqRopIhefo', by: 'Juan Rojas' },
+    { id: 'cat-3', name: 'UR 复古格纹长袖衬衫', category: '上装', color: '浅蓝', season: '春秋', tags: ['学院', '复古', '衬衫'], shop: 'URBAN REVIVO 官方旗舰店', price: '229', note: '宽松学院风版型，可作外搭', taobaoUrl: tbSearch('UR 复古格纹长袖衬衫 女'), photo: '1591108281197-5e45079ace0b', page: 'woman-in-white-and-blue-plaid-dress-shirt-and-blue-denim-jeans-standing-near-white-house-7bu_9HrnjwE', by: 'Manny Moreno' },
     { id: 'cat-6', name: '优衣库 高腰直筒牛仔裤', category: '下装', color: '浅蓝', season: '四季', tags: ['极简', '街头', '牛仔'], shop: 'UNIQLO 优衣库官方旗舰店', price: '249', note: '修饰腿型，四季百搭基础款', taobaoUrl: tbSearch('优衣库 高腰直筒牛仔裤 浅蓝 女') },
     { id: 'cat-7', name: 'UR 垂感高腰西装直筒裤', category: '下装', color: '藏蓝', season: '四季', tags: ['通勤', '极简', '西裤'], shop: 'URBAN REVIVO 官方旗舰店', price: '259', note: '垂坠显瘦，通勤面试首选', taobaoUrl: tbSearch('UR 高腰西装直筒裤 藏蓝 女') },
     { id: 'cat-8', name: '学院风高腰百褶半身短裙', category: '下装', color: '深灰', season: '春夏', tags: ['学院', '甜酷', '百褶'], shop: '淘宝热门学院风女装店', price: '89', note: '自带安全裤，A字显瘦版型', taobaoUrl: tbSearch('学院风 高腰百褶半身短裙 深灰') },
@@ -39,8 +38,25 @@
      生成的条目只有价位档、没有具体价格；每件的链接都是淘宝搜索页。 */
   var GENERATED = Array.isArray(root.OutfitCatalogData) ? root.OutfitCatalogData : [];
   GENERATED.forEach(function (g) {
-    ITEMS.push({ id: g.id, name: g.name, category: g.category, color: g.color, season: g.season, tags: g.tags || [], shop: g.shop, tier: g.tier, note: g.note, taobaoUrl: tbSearch(g.keyword) });
+    ITEMS.push({ id: g.id, name: g.name, category: g.category, color: g.color, season: g.season, tags: g.tags || [], shop: g.shop, tier: g.tier, note: g.note, taobaoUrl: tbSearch(g.keyword), photo: g.photo, page: g.page, by: g.by });
   });
+  /* 有真人照片的单品排在前面（稳定排序，其余顺序不变）：「全部」第一页先看到照片，还没配照片的类别排在后面 */
+  ITEMS.sort(function (a, b) { return (b.photo ? 1 : 0) - (a.photo ? 1 : 0); });
+
+  /* 真人穿搭参考照片放在本文件同目录的 catalog-photos/ 里：App 里是 /catalog-photos/，网页版是 outfit-independent/public/catalog-photos/。
+     照片只说明款式和颜色，不是该商品的实拍；没有照片的单品仍用 look-reference.js 画的款式轮廓。 */
+  var PHOTO_BASE = (function () {
+    try { var src = document.currentScript && document.currentScript.src; if (src) return src.replace(/[^/]*$/, '') + 'catalog-photos/'; } catch (e) {}
+    return 'catalog-photos/';
+  })();
+  function visual(item, big) {
+    if (item.photo) return '<img src="' + esc(PHOTO_BASE + encodeURIComponent(item.photo) + '.jpg') + '" alt="" width="400" height="500"' + (big ? '' : ' loading="lazy"') + ' decoding="async">' + (big ? '' : '<span class="catalog-photo-tag">参考照片</span>');
+    return root.OutfitReference ? root.OutfitReference.illustration(item) : '';
+  }
+  function credit(item) {
+    if (!item.photo) return '';
+    return '<p class="catalog-dialog-credit">款式参考照片，非该商品实拍 · 摄影 <a href="https://unsplash.com/photos/' + esc(encodeURIComponent(item.page || '')) + '" target="_blank" rel="noopener noreferrer">' + esc(item.by) + '</a>（Unsplash）</p>';
+  }
 
   /* 价格文案：有具体参考价的写「约 ¥xx」，只有价位档的写档位。 */
   function priceText(item) { return item.price ? '约 ¥' + item.price : (item.tier || '价格见淘宝'); }
@@ -117,14 +133,14 @@
     function openDialog(item, trigger) {
       closeDialog();
       opener = trigger || null;
-      var svg = root.OutfitReference ? root.OutfitReference.illustration(item) : '';
       var dlg = document.createElement('div');
       dlg.id = 'catalogDialog';
       dlg.className = 'catalog-dialog';
       dlg.innerHTML =
         '<div class="catalog-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="catalogDialogTitle" tabindex="-1">' +
           '<button type="button" class="catalog-dialog-close" aria-label="关闭">×</button>' +
-          '<div class="catalog-dialog-visual" aria-hidden="true">' + svg + '</div>' +
+          '<div class="catalog-dialog-visual' + (item.photo ? ' has-photo' : '') + '" aria-hidden="true">' + visual(item, true) + '</div>' +
+          credit(item) +
           '<h3 id="catalogDialogTitle">' + esc(item.name) + '</h3>' +
           '<p class="catalog-dialog-meta">' + esc(item.category) + ' · ' + esc(item.color) + ' · ' + esc(item.season) + ' · ' + esc(item.shop) + '</p>' +
           '<p class="catalog-dialog-price">' + (item.price ? '参考价约 ¥' + esc(item.price) : esc(item.tier || '价格见淘宝') + '，没有具体价格') + '，实际价格以淘宝页面为准</p>' +
@@ -166,10 +182,9 @@
       }).join('');
 
       var cardsHtml = shown.length ? shown.map(function (item) {
-        var svg = root.OutfitReference ? root.OutfitReference.illustration(item) : '';
         return '<article class="catalog-card" data-id="' + esc(item.id) + '">' +
           '<button type="button" class="catalog-open" data-id="' + esc(item.id) + '" aria-label="查看「' + esc(item.name) + '」详情并复制淘宝链接">' +
-            '<span class="catalog-thumb" aria-hidden="true">' + svg + '</span>' +
+            '<span class="catalog-thumb' + (item.photo ? ' has-photo' : '') + '" aria-hidden="true">' + visual(item) + '</span>' +
             '<span class="catalog-body">' +
               '<span class="catalog-meta"><span class="catalog-cat">' + esc(item.category) + '</span><span class="catalog-price">' + esc(priceText(item)) + '</span></span>' +
               '<span class="catalog-title">' + esc(item.name) + '</span>' +

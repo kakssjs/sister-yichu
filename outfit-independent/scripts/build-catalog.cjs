@@ -131,9 +131,64 @@ const order=['上装','下装','外套','连衣裙','鞋履','包袋'];
 items.sort((a,b)=>order.indexOf(a.category)-order.indexOf(b.category)||a.name.localeCompare(b.name,'zh-CN'));
 items.forEach((it,i)=>{it.id='gen-'+(i+1);});
 
+// —— 真人穿搭参考照片（2026-11-28 用户要求真实照片：真人穿着同款式、同颜色，没有匹配照片的单品从目录删除；先做上装）——
+// 照片只用 Unsplash 免费图库（Unsplash License，不含 Unsplash+；不用店铺 / 品牌账号的商品图和带品牌标识的图），不抠图、不改色。
+// 按单品名称对应：[photo（images.unsplash.com 上 photo- 后面的编号）, page（unsplash.com/photos/ 后面的部分）, by（摄影师）]。
+// 缩略图下载到 public/catalog-photos/<photo>.jpg（400×500，见 WORKFLOW 3.5）；编号在删除之前分配，其他单品的编号不受影响。
+const PHOTO_ONLY=['上装'];   // 这些类别里没有照片的单品不进目录；其余类别暂时保留款式轮廓
+const PHOTOS={
+  "森马 浅蓝色 复古格纹长袖衬衫":["1771757019737-4468ded75c97","a-young-woman-in-a-blue-plaid-shirt-smiles-outdoors-CqcD-O_OF4c","Evacuate21stCentury"],
+  "黑色 短款针织开衫":["1583396060233-3d13dbadf242","woman-in-black-cardigan-and-white-crop-top-standing-near-brown-brick-building-during-daytime-oXJ2fnAHB44","ŞULE MAKAROĞLU"],
+  "江南布衣 浅蓝色 牛津纺长袖衬衫":["1722171783935-9940ced1e4f4","a-woman-in-a-blue-shirt-and-khaki-pants-is-standing-on-the-steps-Pmm-MBBNxVQ","Anes Hamzic"],
+  "Mo&Co 藏蓝色 牛津纺长袖衬衫":["1760438262367-3a69b754403f","woman-in-navy-shirt-and-white-pants-smiles-at-mirror-EVXx7Gc1y7U","Ryan H."],
+  "江南布衣 驼色 圆领羊毛针织衫":["1597201469864-ff45c3e1287d","woman-in-brown-knit-sweater-standing-on-sidewalk-during-daytime-vQaeldb2Wx8","Lennon Cheng"],
+  "Lilbetter 灰色 圆领羊毛针织衫":["1603201860281-3f8ca8ac8911","woman-in-gray-knit-sweater-standing-beside-brown-tree-during-daytime-OX8OUcz-zhg","Grzegorz Rakowski"],
+  "酒红色 方领短袖上衣":["1602144564258-bd39cf35761f","woman-in-red-crop-top-and-white-denim-shorts-standing-on-beach-during-daytime-ygyHfxPZGi4","Benigno Hoyuela"],
+  "H&M 黑色 方领短袖上衣":["1649017919418-4c50221a203f","a-woman-in-a-black-top-posing-for-a-picture-SD8h_xK-fN4","Alireza Skndari"],
+  "酒红色 修身短款上衣":["1711188052632-ffb6a1e342d4","a-woman-in-a-maroon-top-posing-for-a-picture-2A7WNMM7TuY","SKG Photography"],
+  "H&M 黑色 修身短款上衣":["1709899684187-72d8fb998319","a-woman-in-a-black-crop-top-and-jeans-vBAAIdQtrSw","Federico Faccipieri"],
+  "酒红色 学院风条纹长袖衬衫":["1559794689-c4f815791a80","woman-wearing-red-and-white-striped-long-sleeved-top-4ClxHjlqxEk","Rafael Mota"],
+  "UR 米白色 学院风条纹长袖衬衫":["1544005313-94ddf0286df2","smiling-woman-wearing-white-and-black-pinstriped-collared-top-QXevDflbl8A","Štefan Štefančík"],
+  "李宁 灰色 连帽卫衣":["1594656375376-64d56e2f3ed1","woman-in-gray-hoodie-standing-near-red-wall-IyBoulaZsNA","Max Titov"],
+  "优衣库 白色 连帽卫衣":["1737139355588-b5656b8c7379","a-woman-in-a-white-hoodie-standing-next-to-a-green-wall-gJJDhWzrfVo","Amir Abbaspoor"],
+  "李宁 灰色 圆领卫衣":["1778787826955-f846a9776c6f","blonde-haired-woman-in-grey-sweatshirt-by-a-window-at-night-ZO7gUuDHqaE","T K"],
+  "优衣库 白色 圆领卫衣":["1794874180068-0a0fe7105b13","person-leaning-against-stone-wall-TVnBhUhjDYg","Dennis Zhang"],
+  "李宁 浅灰色 紧身运动背心":["1779400204936-3469e16fcfac","a-young-blonde-woman-in-a-grey-crop-top-FbcHlkAGO4A","ola szkolda"],
+  "优衣库 白色 紧身运动背心":["1637315041242-b7684c2b1bcf","a-woman-wearing-a-white-crop-top-and-white-shorts-EDLYVF6tGtI","Emmanuel Zua"],
+  "米白色 棉麻无袖背心":["1620158594607-1fc7e23f376e","woman-in-white-tank-top-and-white-pants-sitting-on-concrete-bench-during-daytime-CPatblqpDpw","Alexandra Tran"],
+  "ZARA 白色 棉麻无袖背心":["1606824003590-e2377df0b6f2","woman-in-white-tank-top-and-white-skirt-wearing-brown-straw-hat-LWbFx9PTVEQ","Valentin Lacoste"],
+  "米白色 亚麻短袖衬衫":["1594019756502-b8debb92f701","woman-in-white-dress-shirt-sitting-on-brown-wooden-bench-Ts8Hd_WgttE","Eugenia Pan'kiv"],
+  "ZARA 白色 亚麻短袖衬衫":["1776633734832-ca4ad72e203a","woman-in-white-shirt-leaning-against-wall-VgjybjeuA6c","Margo Evardson"],
+  "森马 灰色 拉链开衫卫衣":["1587886372516-ed2e153a0e9e","woman-in-gray-zip-up-jacket-wX5gcx0D1kk","Prince Oamil"],
+  "太平鸟 米白色 衬衫领针织上衣":["1765337210176-1bb643f4776b","young-woman-in-a-cream-sweater-and-brown-collar-oFOex6VySOM","Good Faces"],
+  "优衣库 白色 纯棉宽松短袖T恤":["1582822785550-d465062c62e9","woman-in-white-shirt-and-blue-denim-jeans-standing-on-beach-shore-during-daytime-p46Orndw0QM","Roozbeh Badizadegan"],
+  "GU 极优 黑色 纯棉宽松短袖T恤":["1627561526813-22c96d5f8401","woman-in-black-crew-neck-t-shirt-wearing-black-sunglasses-9Dl3xyR1CDk","Alimarel"],
+  "优衣库 白色 罗纹船领短袖T恤":["1591877813825-e276030f6ed8","woman-in-white-crew-neck-t-shirt-and-black-and-white-plaid-skirt-R6_vumgFkSM","Dima DallAcqua"],
+  "优衣库 奶白色 高领针织衫":["1610456684094-f0d7d8f2e714","woman-in-white-turtleneck-sweater-and-gray-denim-jeans-standing-on-brown-grass-field-during-daytime-Ddy0g8lVluQ","gaspar zaldo"],
+  "UR 驼色 高领针织衫":["1780764206626-3b0acdf4a85e","young-woman-in-a-beige-turtleneck-sweater-outdoors-99Al65Ggahs","lesha tuman"],
+  "优衣库 奶白色 V领针织衫":["1765337210302-cb6271ae6f9f","young-woman-wearing-a-cream-sweater-and-maroon-shirt-VjE0Lt9Ix_8","Good Faces"],
+  "UR 驼色 V领针织衫":["1610460894518-5067fcb96aab","woman-in-brown-knit-sweater-FNrOPl8j18k","gaspar zaldo"],
+  "Lilbetter 黑色 半高领打底针织衫":["1677512447079-4415d930df6f","a-woman-wearing-a-black-turtle-neck-sweater-skdUEY1cYw0","Elise Wilcox"],
+  "H&M 黑色 圆领短袖T恤":["1599255068390-206e0d068539","woman-in-black-crew-neck-t-shirt-standing-near-painting-SeeiNC9snZg","Vlah Dumitru"],
+  "UR 白色 圆领短袖T恤":["1622445270936-5dcb604970e7","woman-in-white-crew-neck-t-shirt-and-brown-leather-sling-bag-0UBg7jhsSxs","Mediamodifier"],
+  "Lilbetter 酒红色 法式荷叶边衬衫":["1793802153679-5110e40c4779","woman-in-ruffled-burgundy-blouse-XxGE1UaJzPM","Sima Koocheki"],
+  "Mo&Co 黑色 法式荷叶边衬衫":["1562159898-547696771301","woman-wearing-black-blouse-standing-near-green-leaf-plants-10rYsYYINZc","krismawan Kadek"],
+  "Lilbetter 米白色 垂感雪纺衬衫":["1569046209312-d2ac403b2f95","woman-wearing-white-long-sleeved-blouse-glancing-her-left-side-while-standing-kmj4R0swxgg","Naitian（Tony） Wang"],
+  "Mo&Co 白色 免烫长袖衬衫":["1645389775404-3d425a17fb2b","a-woman-in-a-white-shirt-posing-for-a-picture-t3YrpGh9skc","ayush kumar"],
+  "UR 米白色 免烫长袖衬衫":["1686491730811-df4581911c55","a-woman-wearing-a-white-shirt-and-black-pants-C3dii9gGhaM","A M"],
+  "Mo&Co 白色 长袖纯色衬衫":["1673533583016-99a341b07fab","a-woman-with-long-hair-smiling-and-wearing-a-white-shirt-wvPQr4lr8GY","Kenneth Schipper"],
+  "UR 米白色 长袖纯色衬衫":["1601668460402-0e24a42fc238","woman-in-white-long-sleeve-shirt-and-blue-denim-jeans-standing-near-green-grass-field-during-zl2e1WkAiY8","Bigger Smiles"],
+  "UR 黑色 波点复古短袖衬衫":["1790182539720-e50e2b58277e","woman-in-polka-dot-top-on-promenade-alKQ9B8Shtk","Zulfugar Karimov"]
+};
+const photoDir=path.join(__dirname,'../public/catalog-photos');
+for(const it of items){const p=PHOTOS[it.name];if(p){it.photo=p[0];it.page=p[1];it.by=p[2];}}
+const published=items.filter(it=>it.photo||!PHOTO_ONLY.includes(it.category));
+
 // —— 校验：不合格就中止，不写文件 ——
 const problems=[];
-for(const it of items){
+for(const name of Object.keys(PHOTOS))if(!items.some(it=>it.name===name))problems.push('照片对应的单品不存在：'+name);
+for(const it of published)if(it.photo&&(!/^\d+-[0-9a-f]+$/.test(it.photo)||!fs.existsSync(path.join(photoDir,it.photo+'.jpg'))))problems.push(it.id+' 缺少照片文件 catalog-photos/'+it.photo+'.jpg');
+for(const it of published){
   if(!categories.includes(it.category))problems.push(it.id+' 类别非法 '+it.category);
   if(!SEASONS.includes(it.season))problems.push(it.id+' 季节非法 '+it.season);
   for(const tag of it.tags)if(tag.length>40)problems.push(it.id+' 标签过长');
@@ -146,7 +201,7 @@ for(const it of items){
 if(problems.length){console.error('校验失败：\n'+problems.join('\n'));process.exit(1);}
 
 const dest=path.join(__dirname,'../public/shopping-catalog-data.js');
-const body=items.map(it=>'  '+JSON.stringify(it)).join(',\n');
+const body=published.map(it=>'  '+JSON.stringify(it)).join(',\n');
 fs.writeFileSync(dest,'/* 由 scripts/build-catalog.cjs 生成，不要手改。品牌与价格区间是参考值，以淘宝页面为准。 */\n(function (root) {\n  root.OutfitCatalogData = [\n'+body+'\n  ];\n})(typeof window !== \'undefined\' ? window : globalThis);\n');
-const per={};items.forEach(i=>per[i.category]=(per[i.category]||0)+1);
-console.log('已生成 '+items.length+' 件 → '+path.relative(process.cwd(),dest));console.log(JSON.stringify(per));
+const per={};published.forEach(i=>per[i.category]=(per[i.category]||0)+1);
+console.log('已生成 '+published.length+' 件（其中 '+published.filter(i=>i.photo).length+' 件有真人穿搭照片，'+(items.length-published.length)+' 件因没有匹配照片未收录） → '+path.relative(process.cwd(),dest));console.log(JSON.stringify(per));
