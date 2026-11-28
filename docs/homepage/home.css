@@ -692,3 +692,20 @@ button.app-btn.dark:hover{background:#000}
   *,*::before,*::after{animation:none!important;transition:none!important}
   .js-ready .reveal{opacity:1;transform:none}
 }
+/* Spacious wardrobe: one page scroll, readable labels, responsive cards. */
+#closet.feature-row{grid-template-columns:minmax(0,1fr);gap:32px;align-items:start}
+#closet .feature-copy{max-width:760px}
+#closet .closet-panel{width:100%;max-width:1120px;min-height:0;grid-template-columns:180px minmax(0,1fr);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px rgba(27,25,22,.04);overflow:clip}
+#closet .closet-side{justify-content:flex-start;padding:20px 12px;gap:32px}
+#closet .side-tab,#closet .side-tool{padding:12px 10px;border-radius:8px}
+#closet .side-tools{padding-top:16px;border-top:1px solid var(--line)}
+#closet .closet-main{padding:24px;overflow:visible}
+#closet .closet-head b{font-size:20px}
+#closet .closet-chips{gap:8px;margin:18px 0 22px}
+#closet .closet-chips button{padding:7px 12px;border-radius:7px}
+#closet .closet-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 16px;max-height:none;height:auto;overflow:visible}
+#closet .closet-tile{border-radius:9px;aspect-ratio:4/5}
+#closet .closet-grid b{margin-top:10px;white-space:normal;text-overflow:clip;overflow:visible;overflow-wrap:anywhere;font-size:14px;line-height:1.5;font-weight:500}
+#closet .closet-grid small{margin-top:3px;font-size:12px;line-height:1.5;color:var(--muted)}
+@media(max-width:900px){#closet .closet-panel{grid-template-columns:150px minmax(0,1fr)}#closet .closet-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 12px}#closet .closet-main{padding:20px}}
+@media(max-width:640px){#closet .closet-panel{grid-template-columns:minmax(0,1fr);border-radius:10px}#closet .closet-side{padding:12px;gap:12px}#closet .side-tabs{gap:4px}#closet .side-tab{font-size:12px;padding:9px 3px}#closet .side-tools{padding-top:10px}#closet .closet-main{padding:18px 14px}#closet .closet-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}#closet .closet-chips{margin:14px 0 18px}#closet .closet-grid b{font-size:13px}#closet .closet-head b{font-size:18px}}
