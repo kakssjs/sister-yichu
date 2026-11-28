@@ -478,10 +478,10 @@ button.app-btn.dark:hover{background:#000}
 .auth-empty{margin-top:22px;padding:14px 16px;border-left:3px solid var(--olive);border-radius:4px;background:#eee8db;color:#3d3933;font-size:14px;line-height:1.7}
 .auth-empty a,.auth-switch a{color:var(--olive-deep);font-weight:600;text-underline-offset:3px}
 .auth-field{display:grid;gap:7px;margin-top:16px;color:#2f2c26;font-size:14px;font-weight:600}
-.auth-field small{margin-left:4px;color:#8c8476;font-size:12.5px;font-weight:400}
+.auth-field small{margin-left:4px;color:#736b5e;font-size:12.5px;font-weight:400}
 /* 输入框：52px 高、白底暖灰边框，聚焦时橄榄色边框加柔和光圈；16px 字号让 iOS 聚焦时不自动放大页面 */
 .auth-field input{width:100%;min-height:52px;padding:0 16px;border:1.5px solid var(--field-line);border-radius:4px;background:#fff;color:var(--ink);font-size:16px;font-weight:400;transition:border-color .2s,box-shadow .2s,background .2s}
-.auth-field input::placeholder{color:#a69e90}
+.auth-field input::placeholder{color:#7b7366}
 .auth-field input:hover{border-color:#c6bba8}
 .auth-field input:focus{border-color:var(--olive);outline:none;box-shadow:0 0 0 4px rgba(87,82,52,.16)}
 .auth-field input:disabled{border-color:#e6dfd2;background:#f2eee6;cursor:not-allowed}
@@ -500,7 +500,7 @@ button.app-btn.dark:hover{background:#000}
 .auth-link{padding:0;border:0;background:none;color:var(--olive-deep);font-size:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .auth-code-actions{display:flex;justify-content:center;margin-top:12px}
 .auth-card .recovery-code{border-color:var(--field-line);background:#f1ece1}
-.auth-note{margin-top:18px;padding-top:14px;border-top:1px solid #e4ddd0;color:#7a7264;font-size:12.5px;line-height:1.7}
+.auth-note{margin-top:18px;padding-top:14px;border-top:1px solid #e4ddd0;color:#736b5e;font-size:12.5px;line-height:1.7}
 /* 大标题放在照片一侧（卡片右边），右对齐、不再差值混合，任何窗口高度都不会压到卡片 */
 .auth-title{position:fixed;left:calc(clamp(24px,6vw,110px) + 520px);right:clamp(24px,4vw,64px);bottom:clamp(24px,5vh,56px);z-index:1;color:var(--ivory);font-size:clamp(48px,5.4vw,84px);font-weight:600;line-height:1.16;letter-spacing:0;text-align:right;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 2px 30px rgba(20,19,16,.45);pointer-events:none}
 
