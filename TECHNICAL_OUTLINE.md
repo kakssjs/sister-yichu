@@ -92,7 +92,7 @@ flowchart LR
 | `style-guide.js` | 风格指南「复古学院 · 甜酷日常」，整理自 17 张用户提供的搭配拼贴 |
 | `look-reference.js` | 单品颜色、轮廓示意、搭配板与海报 SVG；待补单品一律用程序绘制的款式轮廓，不使用照片 |
 | `look.js` | 导出搭配参考图（嵌入本人照片） |
-| `shopping.js` | 补购：淘宝搜索链接与商品卡 |
+| `shopping.js` | 补购：淘宝搜索链接与商品卡；每个入口的「复制链接」「加入清单」，以及搭配结果页的选购清单（内存中，按 plan 对象隔离，换一套或切换账号即清空）；剪贴板接口不可用时退回隐藏文本框，仍失败则弹出链接 |
 | `taobao-connect.html` · `taobao-connect.js` | 淘宝联盟应用连接页 |
 | `pwa.js` · `sw.js` · `manifest.webmanifest` | 安装与离线静态缓存 |
 | 图片 | 图标，四季风格图 `style-source-*.jpg` |
