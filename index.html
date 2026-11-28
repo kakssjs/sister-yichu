@@ -28,6 +28,22 @@
   <script src="./outfit-independent/public/shopping-catalog.js" defer></script>
   <script src="./homepage/store.js" defer></script>
   <script src="./homepage/home.js" defer></script>
+
+<style>
+.hero-spacer{position:relative;z-index:18;padding:0 0 40px;pointer-events:none}
+.hero-intro{position:sticky;top:max(120px,calc(100svh - 350px));width:min(500px,calc(100% - 48px));margin-left:clamp(24px,5vw,84px);padding:26px 28px;border:1px solid rgba(244,238,226,.18);border-radius:12px;background:rgba(20,19,16,.48);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#f4eee2;pointer-events:auto;box-shadow:0 14px 44px rgba(0,0,0,.12)}
+.hero-intro-kicker{font-size:12px;letter-spacing:.12em;font-weight:500;color:#ddd5c4}
+.hero-intro h1{margin-top:12px;font:500 clamp(28px,2.8vw,40px)/1.35 var(--sans);letter-spacing:0;text-wrap:balance}
+.hero-intro-copy{margin-top:14px;font:400 15px/1.85 var(--sans);color:#ece6dc}
+.hero-intro-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.hero-intro-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border:1px solid rgba(244,238,226,.5);border-radius:5px;font:500 14px/1.3 var(--sans);text-decoration:none;color:#f4eee2;transition:background .2s,color .2s}
+.hero-intro-actions a:first-child{background:#f4eee2;color:#24211b;border-color:#f4eee2}
+.hero-intro-actions a:hover{background:#ddd5c4;color:#24211b}
+.hero-intro-actions a:focus-visible{outline:2px solid #f4eee2;outline-offset:4px}
+@media(max-width:640px){.hero-intro{top:max(130px,calc(100svh - 330px));width:calc(100% - 40px);margin-left:20px;padding:20px;border-radius:10px}.hero-intro h1{font-size:28px}.hero-intro-copy{font-size:14px}.hero-intro-actions{margin-top:18px}.hero-intro-actions a{padding:10px 13px;font-size:13px}}
+@media(max-height:540px){.hero-intro{top:110px;padding:16px 20px}.hero-intro h1{font-size:26px;margin-top:6px}.hero-intro-copy{margin-top:8px;font-size:13px;line-height:1.6}.hero-intro-actions{margin-top:12px}}
+@media print{.hero-intro{display:none}}
+</style>
 </head>
 <body>
   <a class="skip" href="#main">跳到主要内容</a>
@@ -92,7 +108,7 @@
   </div>
 
   <main id="main">
-    <section class="hero" aria-labelledby="heroTitle">
+    <section class="hero" aria-labelledby="heroIntroTitle">
       <!-- 固定全屏的人物形象照：随滚动依次换装（风格示意图，见页脚说明） -->
       <div id="background-wrapper" aria-hidden="true">
         <img class="bg-frame" src="homepage/photos/look-noir.webp" alt="" width="1672" height="941" style="--pos:57%" data-look="通勤 · 12–17°C" fetchpriority="high" decoding="async">
@@ -106,7 +122,7 @@
         <h1 class="bottom-title-text" id="heroTitle">用已有的衣服，每天穿出新的一套。</h1>
       </div>
       <p class="visually-hidden">穿搭魔镜 Weave Fit 是打开网页就能用的数字衣橱：拍照自动识别并整理衣服，按温度、天气和场合从你已有的衣服里搭出一整套，也能三行滑动自己搭。不用下载安装。</p>
-      <div class="hero-spacer"></div>
+      <div class="hero-spacer"><div class="hero-intro" aria-labelledby="heroIntroTitle"><p class="hero-intro-kicker">穿搭魔镜 · WEAVE FIT</p><h1 id="heroIntroTitle">让已有的衣服，<br>搭出更多可能</h1><p class="hero-intro-copy">拍照整理衣橱，按天气与场合寻找搭配灵感。<br>也可以自由组合、收藏穿搭，让每天出门少一点纠结。</p><div class="hero-intro-actions"><a href="#weather">开始搭配 ↗</a><a href="#closet">探索我的衣橱</a></div></div></div>
     </section>
 
     <section class="manifesto" id="about" data-parallax aria-label="穿搭魔镜是什么">
