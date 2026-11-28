@@ -1,6 +1,6 @@
 /* 穿搭魔镜 Service Worker
    只缓存本站静态文件；登录 / 数据库 / 存储 / 大模型等云接口一律走网络，绝不缓存。 */
-var CACHE = 'outfit-mirror-independent-v26';
+var CACHE = 'outfit-mirror-independent-v27';
 var STATIC = {
   '/': true,
   '/index.html': true,
@@ -17,6 +17,7 @@ var STATIC = {
   '/style-source-autumn-v1.jpg': true,
   '/style-source-winter-v1.jpg': true,
   '/shopping.js': true,
+  '/shopping-catalog.js': true,
   '/taobao-connect.html': true,
   '/taobao-connect.js': true,
   '/look-reference.js': true,

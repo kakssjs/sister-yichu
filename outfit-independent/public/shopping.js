@@ -107,7 +107,7 @@
     }
   }
   function bindImages(slot){slot.querySelectorAll('img').forEach(function(img){img.onerror=function(){var text=document.createElement('span');text.textContent='商品图片暂不可用';img.replaceWith(text);};});}
-  window.OutfitShopping={searchUrl:searchUrl,mount:function(root,plan){
+  window.OutfitShopping={searchUrl:searchUrl,copy:copy,mount:function(root,plan){
     var state=stateFor(plan),entries=state.entries;
     state.hasList=!!root.querySelector('[data-shopping-list]');
     if(!roots.has(root))root.addEventListener('click',onClick);
