@@ -15,8 +15,9 @@ function fixture(t,{clipboard=true,data=true}={}){
 test('the catalog holds well over the original 20 items, every category is stocked, and ids are unique',async t=>{
  const {w}=fixture(t),items=w.OutfitCatalog.items,perCategory={};
  for(const i of items)perCategory[i.category]=(perCategory[i.category]||0)+1;
- assert.ok(items.length>=200,'expected 200+ items, got '+items.length);
- for(const c of ['上装','下装','外套','连衣裙','鞋履','包袋'])assert.ok(perCategory[c]>=15,c+' has only '+perCategory[c]);
+ /* 2026-11-28 起只收录有同款式、同颜色真人照片的单品，目录从 250 多件减到 134 件；包袋最少（7 件） */
+ assert.ok(items.length>=100,'expected 100+ items, got '+items.length);
+ for(const c of ['上装','下装','外套','连衣裙','鞋履','包袋'])assert.ok(perCategory[c]>=5,c+' has only '+perCategory[c]);
  assert.equal(new Set(items.map(i=>i.id)).size,items.length,'ids are unique');assert.equal(new Set(items.map(i=>i.name)).size,items.length,'names are unique');
 });
 test('every catalog item can be saved to the wardrobe: it passes the same field checks the server applies',async t=>{
@@ -29,8 +30,8 @@ test('every catalog item can be saved to the wardrobe: it passes the same field 
 });
 test('generated items never show an invented price; hand-written ones keep their reference price; both say the page is authoritative',async t=>{
  const {w,doc,section}=fixture(t),generated=w.OutfitCatalog.items.filter(i=>!i.price);
- assert.ok(generated.length>=200);assert.ok(generated.every(i=>['平价档','中档价位','偏高价位'].includes(i.tier)),'generated items carry only a price tier');
- const handWritten=w.OutfitCatalog.items.filter(i=>/^cat-/.test(i.id));assert.ok(handWritten.length>=15,'hand-written items are still there');
+ assert.ok(generated.length>=100);assert.ok(generated.every(i=>['平价档','中档价位','偏高价位'].includes(i.tier)),'generated items carry only a price tier');
+ const handWritten=w.OutfitCatalog.items.filter(i=>/^cat-/.test(i.id));assert.ok(handWritten.length>=10,'hand-written items are still there');
  assert.equal(w.OutfitCatalog.items.filter(i=>i.price).length,handWritten.length,'only the hand-written items have a number');
  const cards=[...section.querySelectorAll('.catalog-price')].map(n=>n.textContent);assert.ok(cards.some(t=>/^约 ¥\d+$/.test(t)),'hand-written price shows as 约 ¥');assert.ok(!cards.some(t=>/¥\d+-\d+/.test(t)),'no invented range');
  const tier=[...section.querySelectorAll('.catalog-open')].find(b=>/平价档|中档价位|偏高价位/.test(b.textContent));tier.click();
@@ -94,23 +95,24 @@ test('the offline cache and the page both know the catalog script and its genera
  const html=read('index.html'),data=html.indexOf('shopping-catalog-data.js'),code=html.indexOf('shopping-catalog.js"');
  assert.ok(data>0&&code>0&&data<code,'the data script must load before the catalog script');
 });
-test('every top shows a real reference photo (on disk, credited, not reused) on the card and in the dialog; other categories keep the outline',async t=>{
+test('every catalog item shows a real reference photo (on disk, credited, not reused) on the card and in the dialog, in every category',async t=>{
  const {w,section,doc}=fixture(t),items=w.OutfitCatalog.items,dir=path.join(__dirname,'../public/catalog-photos');
- const tops=items.filter(i=>i.category==='上装');assert.ok(tops.length>=15,'tops are still stocked');
- for(const i of tops){assert.match(i.photo||'',/^\d+-[0-9a-f]+$/,i.id+' has a photo id');assert.ok(fs.existsSync(path.join(dir,i.photo+'.jpg')),i.id+' photo file exists');assert.ok(i.by&&i.page,i.id+' has a photographer and source page');}
- const used=new Set(items.filter(i=>i.photo).map(i=>i.photo));
- assert.equal(used.size,items.filter(i=>i.photo).length,'no photo is used for two items');
+ for(const i of items){assert.match(i.photo||'',/^\d+-[0-9a-f]+$/,i.id+' has a photo id');assert.ok(fs.existsSync(path.join(dir,i.photo+'.jpg')),i.id+' photo file exists');assert.ok(i.by&&i.page,i.id+' has a photographer and source page');}
+ const used=new Set(items.map(i=>i.photo));
+ assert.equal(used.size,items.length,'no photo is used for two items');
  assert.deepEqual(fs.readdirSync(dir).filter(f=>f.endsWith('.jpg')).sort(),[...used].map(p=>p+'.jpg').sort(),'every photo file is used, none is missing');
- const first=items[0],card=section.querySelector('.catalog-card');assert.ok(first.photo,'the first card is a top with a photo');
+ const first=items[0],card=section.querySelector('.catalog-card');
  assert.equal(card.querySelector('.catalog-thumb img').getAttribute('src'),'catalog-photos/'+first.photo+'.jpg');assert.match(card.querySelector('.catalog-thumb').textContent,/参考照片/);
  card.querySelector('.catalog-open').click();
  const credit=doc.querySelector('.catalog-dialog-credit');assert.match(credit.textContent,/款式参考照片，非该商品实拍/);assert.ok(credit.textContent.includes(first.by));
  assert.equal(credit.querySelector('a').getAttribute('href'),'https://unsplash.com/photos/'+encodeURIComponent(first.page));
- assert.ok(doc.querySelector('.catalog-dialog-visual.has-photo img'),'the dialog shows the photo');
+ assert.ok(doc.querySelector('.catalog-dialog-visual img'),'the dialog shows the photo');
  doc.querySelector('.catalog-dialog-close').click();
- [...section.querySelectorAll('.catalog-chips .chip')].find(b=>b.textContent==='鞋履').click();
- const shoe=items.find(i=>i.id===section.querySelector('.catalog-card').dataset.id);
- if(!shoe.photo)assert.ok(section.querySelector('.catalog-card .catalog-thumb svg'),'items without a photo keep the drawn outline');
+ for(const c of ['下装','外套','连衣裙','鞋履','包袋']){
+  [...section.querySelectorAll('.catalog-chips .chip')].find(b=>b.textContent===c).click();
+  const shown=[...section.querySelectorAll('.catalog-card')];assert.ok(shown.length>0,c+' has cards');
+  assert.ok(shown.every(n=>n.querySelector('.catalog-thumb img')),c+' cards all show a photo');assert.ok(!section.querySelector('.catalog-thumb svg'),c+' cards no longer draw an outline');
+ }
 });
 test('the App server serves the catalog photos and nothing else from that folder',async t=>{
  const {createApp}=require('../server.cjs'),os=require('node:os');

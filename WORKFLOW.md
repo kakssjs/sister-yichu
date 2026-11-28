@@ -94,9 +94,9 @@ flowchart TD
 - 查询只发送单品关键词，不发送照片、档案或衣橱图片；价格以接口返回的普通售价为准。
 - 每个搜索入口和每张商品卡旁都有「复制链接」和「加入清单」。加入的条目汇总在搭配结果页的「我的选购清单」里，可以逐项复制或「复制全部链接」（每项含名称、价格和链接），再粘贴到浏览器或淘宝 App 里打开选购。清单只存在于当前这套搭配的页面里：点「换一套」、重新生成或切换账号后会清空，不写入数据库，也不随备份导出。
 - 复制优先用浏览器的剪贴板接口；局域网 http 地址下它不可用，就退回隐藏文本框加 `execCommand('copy')`；两者都被拒绝时弹出提示框显示链接，供手动复制。
-- 想先逛再买、衣橱里还没有这件时，在「我的衣橱」页展开「购物网站现款参考衣橱」：目录约 235 件（上装都配了真人穿搭参考照片，排在最前），可按类别筛选，也可以搜款式、颜色、品牌或风格，每次显示 24 件，点「显示更多」继续看。点任意一件衣服，弹出详情浮层，里面有「复制淘宝链接」「去淘宝」「加入衣橱」。这里复制的是 `s.taobao.com` 的搜索结果页链接，不是某一件商品的购买链接，所以不需要淘宝联盟，也不需要任何 API；粘贴到浏览器或淘宝 App 后，在淘宝里挑具体款式。
-- 目录的数据口径：其中 17 件手写条目有参考价，其余约 218 件由 `scripts/build-catalog.cjs` 生成，只标「平价档 / 中档价位 / 偏高价位」，不写具体价格。品牌是按大众认知挑的，没有逐件联网核对是否在售，页面上也注明了这一点，一切以淘宝页面为准。要增删款式，改 `build-catalog.cjs` 里的表再运行脚本，不要手改 `shopping-catalog-data.js`。
-- 目录照片：上装每件都是 Unsplash 免费图库里真人穿着同款式、同颜色的参考照片，不抠图、不改色；找不到这样照片的上装不收录（2026-11-28 的上装试点删掉 21 件）。照片的规则和下载方法见 3.5。
+- 想先逛再买、衣橱里还没有这件时，在「我的衣橱」页展开「购物网站现款参考衣橱」：目录 134 件（每件都配了真人穿搭参考照片），可按类别筛选，也可以搜款式、颜色、品牌或风格，每次显示 24 件，点「显示更多」继续看。点任意一件衣服，弹出详情浮层，里面有「复制淘宝链接」「去淘宝」「加入衣橱」。这里复制的是 `s.taobao.com` 的搜索结果页链接，不是某一件商品的购买链接，所以不需要淘宝联盟，也不需要任何 API；粘贴到浏览器或淘宝 App 后，在淘宝里挑具体款式。
+- 目录的数据口径：其中 11 件手写条目有参考价，其余 123 件由 `scripts/build-catalog.cjs` 生成，只标「平价档 / 中档价位 / 偏高价位」，不写具体价格。品牌是按大众认知挑的，没有逐件联网核对是否在售，页面上也注明了这一点，一切以淘宝页面为准。要增删款式，改 `build-catalog.cjs` 里的表再运行脚本，不要手改 `shopping-catalog-data.js`。
+- 目录照片：每件都是 Unsplash 免费图库里真人穿着同款式、同颜色的参考照片，不抠图、不改色；找不到这样照片的单品不收录（2026-11-28 上装删掉 21 件，其余五类删掉 101 件）。照片的规则和下载方法见 3.5。
 - 搜索链接是 `s.taobao.com` 的搜索结果页，不是某一件商品；商品卡链接是淘宝联盟推广链接。两种链接在清单里分开标注。
 
 ### 2.6 本人全身穿搭图
@@ -228,8 +228,9 @@ npm start                                # 或 node launch.cjs（显示局域网
    - 页脚署名由 `closet` 自动生成，不需要另外维护。
 9. 参考衣橱的真人穿搭照片（App 与网页版共用）：
    - 规则同上（只用 Unsplash License 免费图，不用 Unsplash+、店铺 / 品牌账号的商品图、带品牌标识的图），另外要求真人穿着、和单品同款式同颜色，照片保持原样（不抠图、不改色），挑有美感的穿搭照；找不到就把这件从目录删掉。页面上标「参考照片」，详情写「款式参考照片，非该商品实拍」并链接摄影师的原图页。
-   - 下载到 `outfit-independent/public/catalog-photos/<photo>.jpg`：`https://images.unsplash.com/photo-<photo>?w=400&h=500&fit=crop&crop=faces,entropy&fm=jpg&q=72`。
-   - 生成的单品在 `scripts/build-catalog.cjs` 的 `PHOTOS` 里按名称登记 `[photo, page, by]`，`PHOTO_ONLY` 里的类别没有照片就不收录；手写条目直接在 `shopping-catalog.js` 的 `ITEMS` 里写 `photo`、`page`、`by`。改完运行 `node scripts/build-catalog.cjs`（照片文件缺失时会报错、不写文件）和 `node scripts/build-pages.cjs`。`test/shopping-catalog.test.cjs` 会检查每件上装都有照片、没有重复和多余的文件。
+   - 名字看起来像个人的账号也可能是店铺或品牌（例如皮具店、成衣品牌）：选定前打开摄影师的 Unsplash 主页，看简介和外链；放大检查鞋侧、胸口、包身上的标识和印字。
+   - 下载到 `outfit-independent/public/catalog-photos/<photo>.jpg`：`https://images.unsplash.com/photo-<photo>?w=400&h=500&fit=crop&crop=faces,entropy&fm=jpg&q=72`。按人脸裁切会把半身裙、鞋、包裁掉：鞋履用 `crop=bottom`，单品不在画面中间时用 `crop=focalpoint&fp-x=…&fp-y=…` 指定位置；下载前先按同样的参数出候选清单，确认单品在 4:5 画面里看得清。
+   - 生成的单品在 `scripts/build-catalog.cjs` 的 `PHOTOS` 里按名称登记 `[photo, page, by]`，没有照片的单品不收录；手写条目直接在 `shopping-catalog.js` 的 `ITEMS` 里写 `photo`、`page`、`by`。改完运行 `node scripts/build-catalog.cjs`（照片文件缺失时会报错、不写文件）和 `node scripts/build-pages.cjs`。`test/shopping-catalog.test.cjs` 会检查每件单品都有照片、没有重复和多余的文件。
 
 ### 3.6 发布 GitHub Pages
 
@@ -248,7 +249,7 @@ git push
 ### 3.7 版本号与缓存
 
 - App 版本记录在 `outfit-independent/package.json`，`GET /api/status` 返回的版本写在 `server.cjs`，发版时两处保持一致。
-- `sw.js` 对静态文件采用网络优先、离线回退缓存。修改 `STATIC` 列表或希望清理旧缓存时，更新 `CACHE` 名称（当前为 `outfit-mirror-independent-v28`）；新版本激活时会删除旧缓存。
+- `sw.js` 对静态文件采用网络优先、离线回退缓存。修改 `STATIC` 列表或希望清理旧缓存时，更新 `CACHE` 名称（当前为 `outfit-mirror-independent-v30`）；新版本激活时会删除旧缓存。
 
 ### 3.8 提交前检查清单
 

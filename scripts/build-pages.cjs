@@ -6,7 +6,7 @@ const photos=fs.readdirSync(path.join(root,'homepage/photos')).filter(n=>/\.(jpg
 // 参考衣橱的真人穿搭参考照片（Unsplash License），App 与网页版共用同一份：outfit-independent/public/catalog-photos/
 const catalogPhotos=fs.readdirSync(path.join(root,'outfit-independent/public/catalog-photos')).filter(n=>/\.jpg$/i.test(n)).sort().map(n=>'outfit-independent/public/catalog-photos/'+n);
 // 网页版：主页、登录 / 注册页、本机账号与数据（store.js）、自动识别（recognize.js + 预先算好的款式向量），以及和完整 App 共用的搭配规则、识别规则
-// 和参考衣橱（目录数据 shopping-catalog-data.js、渲染 shopping-catalog.js、款式轮廓 look-reference.js、复制淘宝链接 shopping.js）。
+// 和参考衣橱（目录数据 shopping-catalog-data.js、渲染 shopping-catalog.js、单品主色 look-reference.js、复制淘宝链接 shopping.js）。
 const files=['index.html','login.html','register.html','download.html',
   ...['home.css','home.js','download.css','download.js','store.js','account.js','recognize.js','clip-type-vectors.json'].map(n=>'homepage/'+n),
   ...photos,

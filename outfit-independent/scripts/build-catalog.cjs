@@ -131,11 +131,10 @@ const order=['上装','下装','外套','连衣裙','鞋履','包袋'];
 items.sort((a,b)=>order.indexOf(a.category)-order.indexOf(b.category)||a.name.localeCompare(b.name,'zh-CN'));
 items.forEach((it,i)=>{it.id='gen-'+(i+1);});
 
-// —— 真人穿搭参考照片（2026-11-28 用户要求真实照片：真人穿着同款式、同颜色，没有匹配照片的单品从目录删除；先做上装）——
+// —— 真人穿搭参考照片（2026-11-28 用户要求真实照片：真人穿着同款式、同颜色，没有匹配照片的单品从目录删除；先做上装，同日其余五类按同样规则完成）——
 // 照片只用 Unsplash 免费图库（Unsplash License，不含 Unsplash+；不用店铺 / 品牌账号的商品图和带品牌标识的图），不抠图、不改色。
 // 按单品名称对应：[photo（images.unsplash.com 上 photo- 后面的编号）, page（unsplash.com/photos/ 后面的部分）, by（摄影师）]。
-// 缩略图下载到 public/catalog-photos/<photo>.jpg（400×500，见 WORKFLOW 3.5）；编号在删除之前分配，其他单品的编号不受影响。
-const PHOTO_ONLY=['上装'];   // 这些类别里没有照片的单品不进目录；其余类别暂时保留款式轮廓
+// 缩略图下载到 public/catalog-photos/<photo>.jpg（400×500，见 WORKFLOW 3.5）；没有照片的单品不进目录，编号在删除之前分配，其他单品的编号不受影响。
 const PHOTOS={
   "森马 浅蓝色 复古格纹长袖衬衫":["1771757019737-4468ded75c97","a-young-woman-in-a-blue-plaid-shirt-smiles-outdoors-CqcD-O_OF4c","Evacuate21stCentury"],
   "黑色 短款针织开衫":["1583396060233-3d13dbadf242","woman-in-black-cardigan-and-white-crop-top-standing-near-brown-brick-building-during-daytime-oXJ2fnAHB44","ŞULE MAKAROĞLU"],
@@ -178,11 +177,92 @@ const PHOTOS={
   "UR 米白色 免烫长袖衬衫":["1686491730811-df4581911c55","a-woman-wearing-a-white-shirt-and-black-pants-C3dii9gGhaM","A M"],
   "Mo&Co 白色 长袖纯色衬衫":["1673533583016-99a341b07fab","a-woman-with-long-hair-smiling-and-wearing-a-white-shirt-wvPQr4lr8GY","Kenneth Schipper"],
   "UR 米白色 长袖纯色衬衫":["1601668460402-0e24a42fc238","woman-in-white-long-sleeve-shirt-and-blue-denim-jeans-standing-near-green-grass-field-during-zl2e1WkAiY8","Bigger Smiles"],
-  "UR 黑色 波点复古短袖衬衫":["1790182539720-e50e2b58277e","woman-in-polka-dot-top-on-promenade-alKQ9B8Shtk","Zulfugar Karimov"]
+  "UR 黑色 波点复古短袖衬衫":["1790182539720-e50e2b58277e","woman-in-polka-dot-top-on-promenade-alKQ9B8Shtk","Zulfugar Karimov"],
+  "江南布衣 绿色 棉麻半身长裙":["1790441520387-d430752633bc","woman-wearing-flower-crown-in-park-dh3ztSrSviE","Olek Buzunov"],
+  "浅蓝色 棉麻半身长裙":["1794235112088-a6697d1dfe94","young-woman-leaning-against-stone-pillar-o-CmkR87hlI","Alex Ugolkov"],
+  "太平鸟 黑色 高腰西装直筒裤":["1614786269829-d24616faf56d","woman-in-black-long-sleeve-shirt-and-black-pants-A3MleA0jtoE","Olga Zhuravleva"],
+  "太平鸟 黑色 九分西装烟管裤":["1606291839284-49fe3ced69e9","woman-in-black-leather-jacket-and-black-pants-standing-on-sidewalk-during-daytime-us5AzyhSFkg","Marcel Strauß"],
+  "小CK 浅蓝色 修身小直筒牛仔裤":["1584370848010-d7fe6bc767ec","woman-in-blue-denim-jeans-and-white-sneakers-ahs1R32GG9Y","engin akyurt"],
+  "小CK 深蓝色 高腰直筒牛仔裤":["1596812562848-82d86946f9af","woman-in-black-long-sleeve-shirt-and-blue-denim-jeans--72jddm7YDc","Mayra Camargo"],
+  "优衣库 白色 牛仔短裤":["1789110854417-28997be7605f","person-in-white-button-fly-shorts-a9fG6Yx-3n8","engin akyurt"],
+  "优衣库 白色 休闲短裤":["1624241923779-04b9cb904925","woman-in-black-shirt-and-white-shorts-standing-beside-wall-cGZl6Z5QQmI","gaspar zaldo"],
+  "优衣库 黑色 工装直筒裤":["1567523680125-43c5dae7e2fb","woman-wearing-white-shirt-and-black-pants-WDRKGr1eMfc","Daniel Adesina"],
+  "优衣库 黑色 直筒休闲裤":["1780566758193-cd5c36e2373f","young-woman-posing-in-brown-shirt-and-black-pants-V0RVqZ69JEg","Anton K Wibowo"],
+  "优衣库 深蓝色 阔腿牛仔裤":["1578693082747-50c396cacd81","standing-woman-wearing-blue-denim-split-side-pants-GycfRBqs-O4","Velizar Ivanov"],
+  "GU 极优 卡其色 工装直筒裤":["1776153627325-a5950e50b33a","woman-in-black-top-and-tan-pants-walks-on-path-QJSSc5VbGt4","Margo Evardson"],
+  "GU 极优 卡其色 束脚运动裤":["1789110853628-7453b31f5ef1","beige-sweatpants-with-black-drawstring-UG044CyoTM0","engin akyurt"],
+  "GU 极优 卡其色 直筒休闲裤":["1789110853687-71692f0e86be","woman-in-white-shirt-and-trousers-Ok9zDSlE2bI","engin akyurt"],
+  "GU 极优 浅灰色 牛仔短裤":["1593378335313-ca65f877c4d4","woman-in-gray-denim-shorts-standing-on-pathway-during-daytime-To0IsgUXNG8","Clovis Castaneda"],
+  "GU 极优 浅灰色 运动短裤":["1682531491285-6b0da68ea5fb","a-woman-in-a-black-bra-top-and-gray-shorts-NG69KVKO6hU","Marvin Cors"],
+  "Lilbetter 奶白色 荷叶边半身长裙":["1772723347968-33fe581852b7","a-woman-in-a-white-tiered-skirt-outdoors-on-grass-4hzlbwh4H2g","Brooke Balentine"],
+  "Mo&Co 米白色 高腰西装直筒裤":["1673180608353-63292b332e84","a-woman-in-a-black-top-and-white-pants-fT00Ac8C440","Maxim Potkin ❄"],
+  "Mo&Co 米白色 九分西装烟管裤":["1673180585720-ec0fc25f1d83","a-woman-in-a-black-top-and-white-pants-NgslhqXopWg","Maxim Potkin ❄"],
+  "UR 黑色 格纹A字半身短裙":["1617814385914-21c7c6052e05","woman-in-black-shirt-and-plaid-skirt-standing-on-green-grass-field-during-daytime-xZJOtJX9PQs","Pablo Hernández"],
+  "UR 灰色 垂感阔腿西裤":["1621767527600-82962221c6b3","woman-in-black-jacket-and-gray-pants-lying-on-brown-couch-CS16HmdNqNk","Korie Cull"],
+  "ZARA 黑色 修身小直筒牛仔裤":["1468608312765-da182c3cac11","person-wearing-black-denim-bottoms-near-on-body-of-water-during-daytime-Ig2EmjUgrYw","Julian Santa Ana"],
+  "ZARA 驼色 A字中长半身裙":["1698222850780-f6bac93979ba","a-woman-in-a-white-shirt-and-tan-skirt-dRgnhOrEh9U","Behrooz"],
+  "江南布衣 藏蓝色 宽松廓形西装外套":["1791431368156-ab93da87c06e","woman-in-navy-blazer-with-umbrella-7XcXhOgzdow","sammy swae"],
+  "江南布衣 黑色 双排扣西装外套":["1790442131451-59b5038aa719","woman-in-black-blazer-in-baku-3Fb9vSeYqe4","Zulfugar Karimov"],
+  "江南布衣 米白色 羊毛双面呢大衣":["1727019458045-2af963d7388d","a-woman-in-a-white-coat-holding-a-rose-1qoAqc8WM6M","Shutter Speed"],
+  "江南布衣 米白色 中长款毛呢大衣":["1580832449669-1537b2bc148d","woman-in-white-coat-standing-beside-brick-wall-5SoFAVo4dkU","Peter F. Wolf"],
+  "江南布衣 驼色 茧型廓形大衣":["1678700266327-8959be9622fd","a-woman-in-a-tan-coat-and-sunglasses-WyZENAF8WVs","Richard Stachmann"],
+  "米白色 针织毛衣外套":["1569788990044-6701fe7d2b5e","womens-beige-knit-jacket-hskxy5vx6_4","Tanya Trukyr"],
+  "森马 黑色 短款牛仔外套":["1629121651384-60a461314b55","woman-in-black-denim-jacket-standing-B1-t2j5fhXM","iam_os"],
+  "森马 黑色 牛仔衬衫外套":["1553386700-d3d43fe5ee95","woman-wearing-black-denim-jacket-3wgsN6YT4ws","Korie Cull"],
+  "森马 黑色 轻型保暖羽绒服":["1676958788581-0f68ee18b00e","a-woman-wearing-a-black-jacket-and-sunglasses-peQajGXdroI","Farshad Sheikhzadeh"],
+  "森马 黑色 长款过膝羽绒服":["1611266614187-7de75d7fc03f","woman-in-black-bubble-jacket-standing-on-sidewalk-during-daytime-ATpOGnj80Wc","Alexandra Tran"],
+  "森马 卡其色 轻型防风短款夹克":["1787813583490-926a9111471e","woman-in-beige-jacket-near-mountains-khb7jY8LUnc","JAEGON LEE"],
+  "太平鸟 黑色 修身单排扣西装外套":["1588186941799-f9a4fc54ff1e","woman-in-black-blazer-standing-near-white-wall-Vb87JjEy6UU","Laura Chouette"],
+  "太平鸟 灰色 宽松廓形西装外套":["1598094545638-56c3c7e38b88","woman-in-gray-blazer-smiling-6pDUGtnO_m0","Riki Ramdani"],
+  "太平鸟 卡其色 立领夹克":["1766636149360-c3c1a94baabb","young-woman-in-a-jacket-outdoors-RQIVhfNVvOs","alex Roosso"],
+  "太平鸟 浅蓝色 短款牛仔外套":["1557411197-5c5d45467dcd","woman-in-blue-denim-jacket-standing-near-black-metal-fence-8hdzHvoMG04","Leon Macapagal"],
+  "太平鸟 浅蓝色 牛仔衬衫外套":["1603694873980-550831a8dc73","woman-in-blue-denim-button-up-jacket-and-blue-denim-bottoms-amjun-JCJ2U","behrouz sasani"],
+  "优衣库 黑色 短款羽绒服":["1616276485532-c427f539ab25","woman-in-black-jacket-and-blue-denim-jeans-standing-on-brown-sand-during-daytime-2jR6KTq7yMs","Jonas Vandermeiren"],
+  "优衣库 黑色 立领夹克":["1560593648-3254aac5b558","woman-wearing-black-jacket-ylZTgyRrVrA","Manuel Goche"],
+  "优衣库 卡其色 长款风衣":["1718837615361-912c983c7899","a-woman-in-a-trench-coat-standing-in-an-empty-building-9B5dtT0ROG4","lhon karwan"],
+  "优衣库 米白色 短款防泼水外套":["1636303761818-4a517b06a349","a-woman-wearing-a-white-jacket-and-a-necklace-OyM5Q-bSq1k","Bailey Burton"],
+  "Levi's 深蓝色 牛仔夹克":["1786910422225-941850888c48","woman-in-denim-jacket-at-stall-8rdOfPfvZGc","Helena Lopes"],
+  "Lilbetter 灰色 针织毛衣外套":["1616754653402-709c2fcc4fd7","woman-in-gray-cardigan-standing-near-green-tree-during-daytime-Mp8lFM0s-QA","Napendra Singh"],
+  "Lilbetter 驼色 毛呢短外套":["1645819134235-3a84d184644f","a-woman-with-white-hair-wearing-a-tan-jacket-and-sunglasses-nTLcbrCUVBQ","mojtaba mosayebzadeh"],
+  "UR 灰色 羊毛双面呢大衣":["1604197266322-4447196a8fb1","woman-in-gray-coat-standing-near-lake-during-daytime-ksMlFrXAuTQ","Andrey Lear"],
+  "UR 灰色 中长款毛呢大衣":["1589278042662-e60081fcb3d8","woman-in-gray-coat-standing-near-white-wall-DHKfrGIvb_w","Vlady Nykulyak"],
+  "UR 酒红色 毛呢短外套":["1731338288023-a5200c1d5ea6","a-woman-in-a-red-coat-holding-a-leaf-bHm6zuQJdeM","Asal S.i"],
+  "UR 米白色 连帽冲锋衣":["1573405099537-1f485cf30f2f","woman-wearing-beige-jacket-czVdvCYsnG4","Joshua Hanson"],
+  "UR 浅蓝色 牛仔夹克":["1533642128742-a542f568eb53","womens-blue-denim-skirt-j1JP09ekcx8","Brad O'Reilly"],
+  "UR 驼色 轻型保暖羽绒服":["1794776296730-5873edb771db","woman-in-beige-puffer-jacket-lrhQOyl5yx8","lhon karwan"],
+  "ZARA 黑色 连帽冲锋衣":["1547996180-60320814243f","woman-wearing-black-hooded-jacket-standing-outdoor-b9XmJ2_MBw0","Benedict Tahjar"],
+  "ZARA 米白色 修身单排扣西装外套":["1583961627864-8934e62efc4d","woman-in-white-blazer-with-black-necktie-2JYKYH60JL0","Brunxs"],
+  "江南布衣 灰色 针织连衣裙":["1786901543398-0d3a82566dcf","woman-in-grey-dress-with-jacket-bse7QqCyqTA","ali golzari"],
+  "奶白色 格纹吊带连衣裙":["1609357603884-0eeac1033cb0","woman-in-white-and-black-plaid-sleeveless-dress-6unx_9DIbe4","Junior REIS"],
+  "GU 极优 浅蓝色 衬衫式连衣裙":["1740205732463-8daff9ff0e57","a-woman-in-a-blue-dress-sitting-on-a-white-chair-R8cWazlw0uQ","josue rosales"],
+  "GU 极优 浅蓝色 棉麻无袖长裙":["1610427025029-df76c45097e6","a-woman-wearing-a-hat-and-a-blue-dress-ipP0HsriOes","ROMROM Garcia"],
+  "GU 极优 浅蓝色 亚麻背心长裙":["1740900822746-4e3271d9bb31","a-woman-in-a-blue-dress-standing-next-to-a-wall-uQXCC23a0KI","lo lindo"],
+  "Lilbetter 绿色 泡泡袖碎花中长连衣裙":["1591218940120-14683e581904","woman-in-green-and-white-floral-dress-sitting-on-green-grass-during-daytime-VASP5Huowfk","Sergij Shukal"],
+  "Mo&Co 藏蓝色 针织连衣裙":["1790502041531-5ee783ba1344","woman-in-navy-blue-pleated-dress-2ngqXHEeRtQ","McFollis"],
+  "UR 酒红色 波点复古连衣裙":["1786865573488-220ead0edf93","woman-in-red-polka-dot-dress-MC2JRAnKSmU","Zulfugar Karimov"],
+  "UR 奶白色 吊带碎花长裙":["1552753849-e8262bbb4340","woman-wearing-white-dress-standing-beside-white-flower-2l2sHI-k5n8","Sincerely Media"],
+  "百丽 黑色 及踝皮靴":["1547817117-d84287b91841","person-wearing-black-leather-boots-U43Mu-e_yLU","Valentin Lacoste"],
+  "百丽 黑色 平底凉鞋":["1628375385879-1af64230c2e1","person-wearing-black-leather-sandals-LyJAczPSwo0","DCL \"650\""],
+  "百丽 棕色 切尔西短靴":["1577387280394-12fd9389ac86","person-wearing-pair-of-brown-chelsea-boots-bUXDzIqe_yI","Alex Avalos"],
+  "黑色 方头搭扣单鞋":["1704445344754-062520b97e28","a-close-up-of-a-person-wearing-black-shoes-2SLscQxlZO8","Anastasia Anastasia"],
+  "黑色 马丁靴":["1724456607440-e77bd0b22ca1","a-close-up-of-a-person-wearing-black-boots-jBUGd7UaNa8","Joao Vitor Marcilio"],
+  "黑色 骑士靴":["1735653104441-68983326a042","a-woman-in-a-black-coat-and-boots-leaning-against-a-pillar-Wk0u5T00dh8","Alexander Mass"],
+  "酒红色 芭蕾平底鞋":["1768807719744-9a0259219158","red-ballet-flats-with-bows-on-a-stone-tLzrQv1xRu0","Fr. Daniel Ciucci"],
+  "米白色 加绒雪地靴":["1694443578408-698087466caf","a-person-wearing-white-boots-standing-in-the-snow-jn40oKy61OU","Rafael Rodrigues"],
+  "Charles&Keith 白色 平底凉鞋":["1607279070789-21f001f33554","woman-in-white-leather-sandals-0CvtF_XqNDc","Anton Malanin"],
+  "Charles&Keith 灰色 防滑短靴":["1520683111718-ef0a20c6a470","person-wearing-gray-boots-H180ZSU-SXc","Jono"],
+  "Charles&Keith 棕色 厚底乐福鞋":["1748341545593-12c86c6ab718","person-wearing-brown-loafers-with-white-pants-8OT4sZv8pwc","Janay Peters"],
+  "Charles&Keith 棕色 加绒雪地靴":["1524561517106-c1ac183b8b60","person-standing-wearing-brown-boots-on-snow-S_Qx7UaWAgQ","Selwyn van Haaren"],
+  "黑色 单肩通勤包":["1580775298456-55c92b324a78","woman-in-gray-sweater-and-black-pants-holding-black-leather-sling-bag-A_BX4CLFoh0","Lina Verovaya"],
+  "米白色 帆布托特包":["1630381260512-e3fe55c11973","person-in-blue-denim-jeans-holding-white-tote-bag-PENodSVsL1s","Mediamodifier"],
+  "Charles&Keith 棕色 单肩通勤包":["1610012541695-b54b97e08ef8","woman-in-white-crew-neck-shirt-holding-brown-leather-handbag-lv_JO4Z8vi8","Gabrielle Henderson"],
+  "COACH 棕色 大容量托特包":["1487611739259-6ccdf9a9daf3","woman-standing-holding-a-brown-leather-tote-bag-rfyXoYrcYoA","Corinne Kutz"],
+  "COACH 棕色 小方包":["1594633313593-bab3825d0caf","woman-in-white-lace-tank-top-carrying-brown-leather-sling-bag-TLoMyRdcQOE","engin akyurt"],
+  "MLB 黑色 双肩背包":["1619845048710-a640af73d6a1","woman-in-black-leather-backpack-walking-on-pathway-during-daytime-gNwqDE_CY8s","Oksana Manych"]
 };
 const photoDir=path.join(__dirname,'../public/catalog-photos');
 for(const it of items){const p=PHOTOS[it.name];if(p){it.photo=p[0];it.page=p[1];it.by=p[2];}}
-const published=items.filter(it=>it.photo||!PHOTO_ONLY.includes(it.category));
+const published=items.filter(it=>it.photo);
 
 // —— 校验：不合格就中止，不写文件 ——
 const problems=[];

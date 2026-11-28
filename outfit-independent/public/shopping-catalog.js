@@ -12,49 +12,39 @@
     return 'https://s.taobao.com/search?q=' + encodeURIComponent(String(q || '').trim());
   }
 
-  /* 上装都配了真人穿搭参考照片（photo / page / by，见 scripts/build-catalog.cjs 的 PHOTOS 说明）；
-     2026-11-28 起上装没有同款式、同颜色真实照片的单品不再收录，原来的 cat-1、cat-4、cat-5 因此删除，其余编号不变 */
+  /* 每件都配了真人穿搭参考照片（photo / page / by，见 scripts/build-catalog.cjs 的 PHOTOS 说明）；
+     2026-11-28 起没有同款式、同颜色真实照片的单品不再收录：cat-1、cat-4、cat-5、cat-7、cat-9、cat-11、cat-15、cat-18、cat-19 因此删除，其余编号不变 */
   var ITEMS = [
     { id: 'cat-2', name: '优衣库 精纺美利奴圆领针织衫', category: '上装', color: '奶白', season: '春秋', tags: ['极简', '学院', '针织'], shop: 'UNIQLO 优衣库官方旗舰店', price: '199', note: '细腻羊毛针织，适合叠穿衬衫', taobaoUrl: tbSearch('优衣库 精纺美利奴圆领针织衫 女'), photo: '1578795024466-26f49b4d23f6', page: 'portrait-photography-of-woman-wearing-white-sweater-and-blue-denim-jeans-ahqRopIhefo', by: 'Juan Rojas' },
     { id: 'cat-3', name: 'UR 复古格纹长袖衬衫', category: '上装', color: '浅蓝', season: '春秋', tags: ['学院', '复古', '衬衫'], shop: 'URBAN REVIVO 官方旗舰店', price: '229', note: '宽松学院风版型，可作外搭', taobaoUrl: tbSearch('UR 复古格纹长袖衬衫 女'), photo: '1591108281197-5e45079ace0b', page: 'woman-in-white-and-blue-plaid-dress-shirt-and-blue-denim-jeans-standing-near-white-house-7bu_9HrnjwE', by: 'Manny Moreno' },
-    { id: 'cat-6', name: '优衣库 高腰直筒牛仔裤', category: '下装', color: '浅蓝', season: '四季', tags: ['极简', '街头', '牛仔'], shop: 'UNIQLO 优衣库官方旗舰店', price: '249', note: '修饰腿型，四季百搭基础款', taobaoUrl: tbSearch('优衣库 高腰直筒牛仔裤 浅蓝 女') },
-    { id: 'cat-7', name: 'UR 垂感高腰西装直筒裤', category: '下装', color: '藏蓝', season: '四季', tags: ['通勤', '极简', '西裤'], shop: 'URBAN REVIVO 官方旗舰店', price: '259', note: '垂坠显瘦，通勤面试首选', taobaoUrl: tbSearch('UR 高腰西装直筒裤 藏蓝 女') },
-    { id: 'cat-8', name: '学院风高腰百褶半身短裙', category: '下装', color: '深灰', season: '春夏', tags: ['学院', '甜酷', '百褶'], shop: '淘宝热门学院风女装店', price: '89', note: '自带安全裤，A字显瘦版型', taobaoUrl: tbSearch('学院风 高腰百褶半身短裙 深灰') },
-    { id: 'cat-9', name: '法式田园小碎花中长半身裙', category: '下装', color: '绿', season: '春夏', tags: ['田园复古', '度假', '碎花'], shop: '淘宝法式复古女装店', price: '128', note: '鼠尾草绿碎花，轻盈飘逸', taobaoUrl: tbSearch('法式 鼠尾草绿 小碎花 中长半身裙') },
-    { id: 'cat-10', name: '优衣库 轻型防风短款夹克', category: '外套', color: '卡其', season: '春秋', tags: ['极简', '通勤', '旅行'], shop: 'UNIQLO 优衣库官方旗舰店', price: '299', note: '轻便防风，早晚温差外搭', taobaoUrl: tbSearch('优衣库 轻型防风短款夹克 卡其 女') },
-    { id: 'cat-11', name: 'ZARA 修身单排扣西装外套', category: '外套', color: '藏蓝', season: '春秋', tags: ['通勤', '轻熟', '面试'], shop: 'ZARA 官方旗舰店', price: '459', note: '挺括垫肩剪裁，干练利落', taobaoUrl: tbSearch('ZARA 修身西装外套 藏蓝 女') },
-    { id: 'cat-12', name: '优衣库 高级轻型保暖羽绒服', category: '外套', color: '奶白', season: '冬季', tags: ['极简', '保暖', '通勤'], shop: 'UNIQLO 优衣库官方旗舰店', price: '499', note: '轻盈保暖不臃肿，冬季必备', taobaoUrl: tbSearch('优衣库 高级轻型羽绒服 奶白 女') },
-    { id: 'cat-13', name: '法式泡泡袖碎花中长连衣裙', category: '连衣裙', color: '奶白', season: '春夏', tags: ['田园复古', '度假', '约会'], shop: '淘宝法式连衣裙店', price: '169', note: '收腰A字版型，度假拍照出片', taobaoUrl: tbSearch('法式泡泡袖碎花中长连衣裙 奶白') },
-    { id: 'cat-14', name: '棉麻无袖度假长裙', category: '连衣裙', color: '浅蓝', season: '夏季', tags: ['度假', '棉麻', '清凉'], shop: '淘宝棉麻女装店', price: '158', note: '透气棉麻材质，海边旅行适用', taobaoUrl: tbSearch('棉麻无袖度假连衣裙 浅蓝') },
-    { id: 'cat-15', name: 'Converse 经典低帮帆布小白鞋', category: '鞋履', color: '白', season: '四季', tags: ['街头', '学院', '运动'], shop: 'Converse 官方旗舰店', price: '369', note: '百搭经典款，日常步行舒适', taobaoUrl: tbSearch('Converse 经典低帮小白鞋') },
-    { id: 'cat-16', name: 'Charles&Keith 厚底乐福鞋', category: '鞋履', color: '黑', season: '四季', tags: ['学院', '通勤', '乐福'], shop: 'CharlesKeith 官方旗舰店', price: '399', note: '微厚底增高，配长袜或西裤', taobaoUrl: tbSearch('Charles Keith 黑色乐福鞋 女') },
-    { id: 'cat-17', name: '复古低跟玛丽珍单鞋', category: '鞋履', color: '黑', season: '春秋', tags: ['甜酷', '复古', '约会'], shop: '淘宝女鞋定制店', price: '168', note: '方头搭扣设计，显脚瘦', taobaoUrl: tbSearch('复古低跟玛丽珍鞋 黑色 女') },
-    { id: 'cat-18', name: '极简腋下月牙单肩包', category: '包袋', color: '浅灰', season: '四季', tags: ['极简', '通勤', '日常'], shop: '淘宝设计师女包店', price: '139', note: '轻便能装，日常通勤百搭', taobaoUrl: tbSearch('极简 浅灰 腋下包 月牙包') },
-    { id: 'cat-19', name: '大容量通勤托特包', category: '包袋', color: '黑', season: '四季', tags: ['通勤', '面试', '极简'], shop: '淘宝质感女包店', price: '179', note: '可放14寸笔记本，面试通勤', taobaoUrl: tbSearch('大容量通勤托特包 黑色 女') },
-    { id: 'cat-20', name: '法式编织草编单肩包', category: '包袋', color: '卡其', season: '夏季', tags: ['度假', '田园复古', '草编'], shop: '淘宝度假风配饰店', price: '88', note: '轻便草编材质，夏季出游搭配', taobaoUrl: tbSearch('法式编织草编包 单肩 度假') }
+    { id: 'cat-6', name: '优衣库 高腰直筒牛仔裤', category: '下装', color: '浅蓝', season: '四季', tags: ['极简', '街头', '牛仔'], shop: 'UNIQLO 优衣库官方旗舰店', price: '249', note: '修饰腿型，四季百搭基础款', taobaoUrl: tbSearch('优衣库 高腰直筒牛仔裤 浅蓝 女'), photo: '1603559101512-e5da59f5575f', page: 'woman-in-white-long-sleeve-shirt-and-blue-denim-jeans-standing-on-ladder-wZXvB38nI1s', by: 'Olena Bohovyk' },
+    { id: 'cat-8', name: '学院风高腰百褶半身短裙', category: '下装', color: '深灰', season: '春夏', tags: ['学院', '甜酷', '百褶'], shop: '淘宝热门学院风女装店', price: '89', note: '自带安全裤，A字显瘦版型', taobaoUrl: tbSearch('学院风 高腰百褶半身短裙 深灰'), photo: '1714205901142-fb9be5d548b4', page: 'a-woman-in-a-white-top-and-a-gray-skirt-AY3RCM6Caf0', by: 'Murat' },
+    { id: 'cat-10', name: '优衣库 轻型防风短款夹克', category: '外套', color: '卡其', season: '春秋', tags: ['极简', '通勤', '旅行'], shop: 'UNIQLO 优衣库官方旗舰店', price: '299', note: '轻便防风，早晚温差外搭', taobaoUrl: tbSearch('优衣库 轻型防风短款夹克 卡其 女'), photo: '1791393852615-1032ea40dc96', page: 'woman-in-beige-jacket-with-clips-XDTo-EO0SHw', by: 'Eugenia Pan\'kiv' },
+    { id: 'cat-12', name: '优衣库 高级轻型保暖羽绒服', category: '外套', color: '奶白', season: '冬季', tags: ['极简', '保暖', '通勤'], shop: 'UNIQLO 优衣库官方旗舰店', price: '499', note: '轻盈保暖不臃肿，冬季必备', taobaoUrl: tbSearch('优衣库 高级轻型羽绒服 奶白 女'), photo: '1653679087755-1617aa121325', page: 'a-woman-with-red-hair-wearing-a-white-jacket-iEVk7WA736c', by: 'Maxim Potyomkin' },
+    { id: 'cat-13', name: '法式泡泡袖碎花中长连衣裙', category: '连衣裙', color: '奶白', season: '春夏', tags: ['田园复古', '度假', '约会'], shop: '淘宝法式连衣裙店', price: '169', note: '收腰A字版型，度假拍照出片', taobaoUrl: tbSearch('法式泡泡袖碎花中长连衣裙 奶白'), photo: '1617340052177-02dccf02abcc', page: 'woman-in-white-and-brown-floral-dress-reading-book-paR90lzEy8g', by: 'Priscilla Du Preez 🇨🇦' },
+    { id: 'cat-14', name: '棉麻无袖度假长裙', category: '连衣裙', color: '浅蓝', season: '夏季', tags: ['度假', '棉麻', '清凉'], shop: '淘宝棉麻女装店', price: '158', note: '透气棉麻材质，海边旅行适用', taobaoUrl: tbSearch('棉麻无袖度假连衣裙 浅蓝'), photo: '1576503898993-4abc2bb3795d', page: 'womens-blue-sleeveless-dress-yAEeKYVOKys', by: 'Sixteen Miles Out' },
+    { id: 'cat-16', name: 'Charles&Keith 厚底乐福鞋', category: '鞋履', color: '黑', season: '四季', tags: ['学院', '通勤', '乐福'], shop: 'CharlesKeith 官方旗舰店', price: '399', note: '微厚底增高，配长袜或西裤', taobaoUrl: tbSearch('Charles Keith 黑色乐福鞋 女'), photo: '1760616172899-0681b97a2de3', page: 'black-loafers-with-white-background-NySU2CFS9Eo', by: 'taha siddiqui' },
+    { id: 'cat-17', name: '复古低跟玛丽珍单鞋', category: '鞋履', color: '黑', season: '春秋', tags: ['甜酷', '复古', '约会'], shop: '淘宝女鞋定制店', price: '168', note: '方头搭扣设计，显脚瘦', taobaoUrl: tbSearch('复古低跟玛丽珍鞋 黑色 女'), photo: '1781886189810-31ed1d64bc47', page: 'legs-with-black-shoes-frilly-socks-and-a-yellow-camera-Lx6dTzjyBSc', by: 'Sou Jest' },
+    { id: 'cat-20', name: '法式编织草编单肩包', category: '包袋', color: '卡其', season: '夏季', tags: ['度假', '田园复古', '草编'], shop: '淘宝度假风配饰店', price: '88', note: '轻便草编材质，夏季出游搭配', taobaoUrl: tbSearch('法式编织草编包 单肩 度假'), photo: '1758532758701-49b79820ba3e', page: 'a-woman-in-a-white-dress-holds-a-straw-bag-NWh9ABas4C4', by: 'Ryan H.' }
   ];
 
-  /* 在手写的 20 件后面追加由 scripts/build-catalog.cjs 生成的款式（shopping-catalog-data.js）。
+  /* 在手写条目后面追加由 scripts/build-catalog.cjs 生成的款式（shopping-catalog-data.js）。
      生成的条目只有价位档、没有具体价格；每件的链接都是淘宝搜索页。 */
   var GENERATED = Array.isArray(root.OutfitCatalogData) ? root.OutfitCatalogData : [];
   GENERATED.forEach(function (g) {
     ITEMS.push({ id: g.id, name: g.name, category: g.category, color: g.color, season: g.season, tags: g.tags || [], shop: g.shop, tier: g.tier, note: g.note, taobaoUrl: tbSearch(g.keyword), photo: g.photo, page: g.page, by: g.by });
   });
-  /* 有真人照片的单品排在前面（稳定排序，其余顺序不变）：「全部」第一页先看到照片，还没配照片的类别排在后面 */
-  ITEMS.sort(function (a, b) { return (b.photo ? 1 : 0) - (a.photo ? 1 : 0); });
 
   /* 真人穿搭参考照片放在本文件同目录的 catalog-photos/ 里：App 里是 /catalog-photos/，网页版是 outfit-independent/public/catalog-photos/。
-     照片只说明款式和颜色，不是该商品的实拍；没有照片的单品仍用 look-reference.js 画的款式轮廓。 */
+     照片只说明款式和颜色，不是该商品的实拍。 */
   var PHOTO_BASE = (function () {
     try { var src = document.currentScript && document.currentScript.src; if (src) return src.replace(/[^/]*$/, '') + 'catalog-photos/'; } catch (e) {}
     return 'catalog-photos/';
   })();
   function visual(item, big) {
-    if (item.photo) return '<img src="' + esc(PHOTO_BASE + encodeURIComponent(item.photo) + '.jpg') + '" alt="" width="400" height="500"' + (big ? '' : ' loading="lazy"') + ' decoding="async">' + (big ? '' : '<span class="catalog-photo-tag">参考照片</span>');
-    return root.OutfitReference ? root.OutfitReference.illustration(item) : '';
+    return '<img src="' + esc(PHOTO_BASE + encodeURIComponent(item.photo) + '.jpg') + '" alt="" width="400" height="500"' + (big ? '' : ' loading="lazy"') + ' decoding="async">' + (big ? '' : '<span class="catalog-photo-tag">参考照片</span>');
   }
   function credit(item) {
-    if (!item.photo) return '';
     return '<p class="catalog-dialog-credit">款式参考照片，非该商品实拍 · 摄影 <a href="https://unsplash.com/photos/' + esc(encodeURIComponent(item.page || '')) + '" target="_blank" rel="noopener noreferrer">' + esc(item.by) + '</a>（Unsplash）</p>';
   }
 
@@ -139,7 +129,7 @@
       dlg.innerHTML =
         '<div class="catalog-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="catalogDialogTitle" tabindex="-1">' +
           '<button type="button" class="catalog-dialog-close" aria-label="关闭">×</button>' +
-          '<div class="catalog-dialog-visual' + (item.photo ? ' has-photo' : '') + '" aria-hidden="true">' + visual(item, true) + '</div>' +
+          '<div class="catalog-dialog-visual" aria-hidden="true">' + visual(item, true) + '</div>' +
           credit(item) +
           '<h3 id="catalogDialogTitle">' + esc(item.name) + '</h3>' +
           '<p class="catalog-dialog-meta">' + esc(item.category) + ' · ' + esc(item.color) + ' · ' + esc(item.season) + ' · ' + esc(item.shop) + '</p>' +
@@ -184,7 +174,7 @@
       var cardsHtml = shown.length ? shown.map(function (item) {
         return '<article class="catalog-card" data-id="' + esc(item.id) + '">' +
           '<button type="button" class="catalog-open" data-id="' + esc(item.id) + '" aria-label="查看「' + esc(item.name) + '」详情并复制淘宝链接">' +
-            '<span class="catalog-thumb' + (item.photo ? ' has-photo' : '') + '" aria-hidden="true">' + visual(item) + '</span>' +
+            '<span class="catalog-thumb" aria-hidden="true">' + visual(item) + '</span>' +
             '<span class="catalog-body">' +
               '<span class="catalog-meta"><span class="catalog-cat">' + esc(item.category) + '</span><span class="catalog-price">' + esc(priceText(item)) + '</span></span>' +
               '<span class="catalog-title">' + esc(item.name) + '</span>' +
