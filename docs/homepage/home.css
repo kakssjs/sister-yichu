@@ -709,3 +709,5 @@ button.app-btn.dark:hover{background:#000}
 #closet .closet-grid small{margin-top:3px;font-size:12px;line-height:1.5;color:var(--muted)}
 @media(max-width:900px){#closet .closet-panel{grid-template-columns:150px minmax(0,1fr)}#closet .closet-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 12px}#closet .closet-main{padding:20px}}
 @media(max-width:640px){#closet .closet-panel{grid-template-columns:minmax(0,1fr);border-radius:10px}#closet .closet-side{padding:12px;gap:12px}#closet .side-tabs{gap:4px}#closet .side-tab{font-size:12px;padding:9px 3px}#closet .side-tools{padding-top:10px}#closet .closet-main{padding:18px 14px}#closet .closet-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}#closet .closet-chips{margin:14px 0 18px}#closet .closet-grid b{font-size:13px}#closet .closet-head b{font-size:18px}}
+/* Remove the oversized caption overlay from the hero. */
+#bottomTitle{display:none!important}
