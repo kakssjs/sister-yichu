@@ -136,7 +136,12 @@
 
   function measure(){
     var y=window.scrollY;
-    view.h=window.innerHeight||1;
+    var stage=looks?looks.querySelector('.looks-stage'):null;
+    view.h=(stage&&stage.clientHeight)||window.innerHeight||1;
+    var compact=window.innerWidth<=768;
+    REVEAL_PX=compact?clamp(Math.round(view.h*.72),380,700):700;
+    CARD_PX=compact?clamp(Math.round(view.h*.85),480,900):900;
+    if(looks)looks.style.setProperty('--look-scroll-px',(REVEAL_PX+CARD_PX*Math.max(0,looksCards.length-1))+'px');
     /* 页面在高度还是 0 的窗口里打开时（内嵌浏览器、尚未显示的面板），250vh 的占位区也是 0：至少按 1px 算。
        否则首屏进度是 0/0 = NaN，换装进度会一直停在 NaN：5 张照片全部透明，首屏范围内每帧报错，标题也不再淡出 */
     view.hero=Math.max(1,heroSpacer?heroSpacer.offsetHeight:view.h);
@@ -213,7 +218,7 @@
   /* 停止滚动时如果停在两张风格卡之间（画面里还露着上一张的一条），就平滑滚到最近一张卡的停留区；展开窗口的阶段不处理 */
   var snapTimer=null;
   function settleLooks(){
-    if(!looks||looksCards.length<2)return;
+    if(!looks||looksCards.length<2||window.matchMedia('(pointer: coarse)').matches)return;
     var raw=(window.scrollY-view.looksTop-REVEAL_PX)/CARD_PX,near=Math.round(raw);
     if(raw<0||raw>looksCards.length-1||Math.abs(raw-near)<=.2)return;
     window.scrollTo({top:Math.round(view.looksTop+REVEAL_PX+near*CARD_PX),behavior:still?'auto':'smooth'});
