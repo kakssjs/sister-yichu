@@ -93,7 +93,8 @@ flowchart LR
 | `look-reference.js` | 单品颜色、轮廓示意、搭配板与海报 SVG；待补单品一律用程序绘制的款式轮廓，不使用照片 |
 | `look.js` | 导出搭配参考图（嵌入本人照片） |
 | `shopping.js` | 补购：淘宝搜索链接与商品卡；每个入口的「复制链接」「加入清单」，以及搭配结果页的选购清单（内存中，按 plan 对象隔离，换一套或切换账号即清空）；剪贴板接口不可用时退回隐藏文本框，仍失败则弹出链接；对外暴露 `OutfitShopping.copy` 供目录复用 |
-| `shopping-catalog.js` | 衣橱页「购物网站现款参考衣橱」：写死的 20 件电商参考单品（价格只是参考，页面注明以淘宝为准），按类别筛选、搜索；点卡片打开详情浮层，浮层里复制或打开淘宝搜索链接、加入衣橱。链接都是 `s.taobao.com` 搜索页，不调用任何接口 |
+| `shopping-catalog.js` | 衣橱页「购物网站现款参考衣橱」：目录共约 250 件，由 20 件手写条目（有具体参考价）和 `shopping-catalog-data.js` 里生成的条目（只有价位档）合并而成；按类别筛选、搜索（含品牌），每次显示 24 件，「显示更多」翻页；点卡片打开详情浮层，浮层里复制或打开淘宝搜索链接、加入衣橱。链接都是 `s.taobao.com` 搜索页，不调用任何接口 |
+| `shopping-catalog-data.js` | 由 `scripts/build-catalog.cjs` 生成（约 236 件，不要手改）：品牌、颜色、款式、季节、风格标签、店铺名和价位档（平价档 / 中档价位 / 偏高价位）。品牌是按大众认知挑选的，没有逐件联网核对是否在售，所以不写具体价格 |
 | `taobao-connect.html` · `taobao-connect.js` | 淘宝联盟应用连接页 |
 | `pwa.js` · `sw.js` · `manifest.webmanifest` | 安装与离线静态缓存 |
 | 图片 | 图标，四季风格图 `style-source-*.jpg` |
@@ -293,7 +294,7 @@ CREATE TABLE imports(owner TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(owne
 
 - `sw.js` 只处理同源 GET，并且只处理 `STATIC` 白名单中的静态路径：网络优先，离线时回退缓存。
 - 登录、记录、图片、备份和生成结果等接口一律直连网络，从不缓存（`worker.test.cjs` 覆盖）。
-- 缓存名当前为 `outfit-mirror-independent-v27`；新版本激活时只删除本应用的旧缓存。
+- 缓存名当前为 `outfit-mirror-independent-v28`；新版本激活时只删除本应用的旧缓存。
 
 ## 12. 测试
 
@@ -312,7 +313,7 @@ CREATE TABLE imports(owner TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(owne
 | `outfit-service.test.cjs` | 只使用当前账号衣橱；AI 结果校验，服务失败或虚构单品时回退 |
 | `public-access.test.cjs` | 公网入口强制 HTTPS、安全 Cookie、同源操作与登录限流 |
 | `shopping.test.cjs` · `shopping-ui.test.cjs` | TOP 签名、不发送个人字段、安全处理上游失败；未配置时提供搜索链接；复制链接、加入清单、复制全部、换一套后清空；无剪贴板接口时的退路 |
-| `shopping-catalog.test.cjs` | 目录每件都有 `s.taobao.com` 搜索链接；点卡片开浮层、浮层里复制；关闭浮层（按钮、Esc、点遮罩）并还原焦点；浮层加入衣橱；离线缓存登记了 `shopping-catalog.js` |
+| `shopping-catalog.test.cjs` | 目录规模（200+ 件、六个类别都有、id 与名称唯一）；每件都能通过服务端的字段校验、可以加入衣橱；生成款不显示编造的价格；每次显示 24 件与「显示更多」、切换类别或搜索后重新从头；每件都有 `s.taobao.com` 搜索链接；点卡片开浮层、浮层里复制；关闭浮层（按钮、Esc、点遮罩）并还原焦点；离线缓存与页面登记了 `shopping-catalog.js` 和它的数据文件，且数据先加载 |
 | `tryon.test.cjs` | 使用本人资料与衣物、必须同意；校验温度、类别与层次 |
 | `worker.test.cjs` | Service Worker 不拦截私有数据，只清理本应用旧缓存 |
 | `ui-check.cjs` · `account-switch-check.cjs` | jsdom 界面流程；多标签页账号切换 |
@@ -331,6 +332,7 @@ CREATE TABLE imports(owner TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY(owne
 | `scripts/setup-item-recognizer.cjs` | 下载单品识别模型 |
 | `scripts/export-type-vectors.cjs` | `node scripts/export-type-vectors.cjs [模型目录]`：用本机 CLIP 模型为 `garment-rules.js` 的 44 个款式生成文字向量，写入网页版的 `homepage/clip-type-vectors.json` |
 | `scripts/prepare-import.cjs` | `node scripts/prepare-import.cjs <导出目录> <输出.json>`：把旧网站的单用户导出（`profiles.json`、`wardrobe_items.json`、`outfits.json`、`images/`）转换为备份格式 |
+| `scripts/build-catalog.cjs` | `node scripts/build-catalog.cjs`：按脚本里的「品牌 × 款式 × 颜色」表生成 `public/shopping-catalog-data.js`，生成前逐件校验类别、季节、名称与颜色长度、价位档，不合格就不写文件；输出可复现。要增删款式，改脚本里的表再运行，不要手改生成的文件 |
 | `scripts/fashn-inference.py` | 本机 FASHN VTON 推理，由 `fashn-local.cjs` 调用 |
 | `scripts/preview-test.cjs` | 启动隔离的浏览器检查实例，不打开或复制用户数据库 |
 | `scripts/public-host.cjs` · `public-bridge.cjs` · `stop-public.cjs` | 公网测试入口（默认停用） |

@@ -762,7 +762,7 @@
         color: String(item.color || '').slice(0, 20),
         season: item.season || '四季',
         tags: Array.isArray(item.tags) ? item.tags.slice(0, 10) : [],
-        note: [item.shop, item.price ? '参考价¥' + item.price : '', item.note].filter(Boolean).join(' · ').slice(0, 80),
+        note: [item.shop, item.price ? '参考价¥' + item.price : (item.tier || ''), item.note].filter(Boolean).join(' · ').slice(0, 80),
         owner_name: state.session.user.name,
         image_path: null,
         original_path: null,

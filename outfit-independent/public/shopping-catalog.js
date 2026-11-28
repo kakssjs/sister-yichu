@@ -35,6 +35,16 @@
     { id: 'cat-20', name: '法式编织草编单肩包', category: '包袋', color: '卡其', season: '夏季', tags: ['度假', '田园复古', '草编'], shop: '淘宝度假风配饰店', price: '88', note: '轻便草编材质，夏季出游搭配', taobaoUrl: tbSearch('法式编织草编包 单肩 度假') }
   ];
 
+  /* 在手写的 20 件后面追加由 scripts/build-catalog.cjs 生成的款式（shopping-catalog-data.js）。
+     生成的条目只有价位档、没有具体价格；每件的链接都是淘宝搜索页。 */
+  var GENERATED = Array.isArray(root.OutfitCatalogData) ? root.OutfitCatalogData : [];
+  GENERATED.forEach(function (g) {
+    ITEMS.push({ id: g.id, name: g.name, category: g.category, color: g.color, season: g.season, tags: g.tags || [], shop: g.shop, tier: g.tier, note: g.note, taobaoUrl: tbSearch(g.keyword) });
+  });
+
+  /* 价格文案：有具体参考价的写「约 ¥xx」，只有价位档的写档位。 */
+  function priceText(item) { return item.price ? '约 ¥' + item.price : (item.tier || '价格见淘宝'); }
+
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       return navigator.clipboard.writeText(text);
@@ -70,6 +80,7 @@
     var query = '';
     var categories = ['全部', '上装', '下装', '外套', '连衣裙', '鞋履', '包袋'];
     var opener = null;
+    var PAGE = 24, limit = PAGE;
 
     function addItem(item, btn) {
       if (typeof root.OutfitAppAddCatalogItem !== 'function') return;
@@ -116,7 +127,7 @@
           '<div class="catalog-dialog-visual" aria-hidden="true">' + svg + '</div>' +
           '<h3 id="catalogDialogTitle">' + esc(item.name) + '</h3>' +
           '<p class="catalog-dialog-meta">' + esc(item.category) + ' · ' + esc(item.color) + ' · ' + esc(item.season) + ' · ' + esc(item.shop) + '</p>' +
-          '<p class="catalog-dialog-price">参考价约 ¥' + esc(item.price) + '，实际价格以淘宝页面为准</p>' +
+          '<p class="catalog-dialog-price">' + (item.price ? '参考价约 ¥' + esc(item.price) : esc(item.tier || '价格见淘宝') + '，没有具体价格') + '，实际价格以淘宝页面为准</p>' +
           '<p class="catalog-dialog-note">' + esc(item.note) + '</p>' +
           '<div class="catalog-dialog-tags">' + (item.tags || []).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>' +
           '<label class="catalog-dialog-label" for="catalogDialogLink">淘宝搜索链接</label>' +
@@ -143,23 +154,24 @@
       var filtered = ITEMS.filter(function (item) {
         if (activeCat !== '全部' && item.category !== activeCat) return false;
         if (query) {
-          var hay = [item.name, item.color, item.shop, item.note, item.tags.join(' ')].join(' ').toLowerCase();
+          var hay = [item.name, item.color, item.shop, item.note, item.brand || '', item.tier || '', item.tags.join(' ')].join(' ').toLowerCase();
           if (hay.indexOf(query.toLowerCase()) === -1) return false;
         }
         return true;
       });
+      var shown = filtered.slice(0, limit);
 
       var chipsHtml = categories.map(function (c) {
         return '<button type="button" class="chip' + (c === activeCat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
       }).join('');
 
-      var cardsHtml = filtered.length ? filtered.map(function (item) {
+      var cardsHtml = shown.length ? shown.map(function (item) {
         var svg = root.OutfitReference ? root.OutfitReference.illustration(item) : '';
         return '<article class="catalog-card" data-id="' + esc(item.id) + '">' +
           '<button type="button" class="catalog-open" data-id="' + esc(item.id) + '" aria-label="查看「' + esc(item.name) + '」详情并复制淘宝链接">' +
             '<span class="catalog-thumb" aria-hidden="true">' + svg + '</span>' +
             '<span class="catalog-body">' +
-              '<span class="catalog-meta"><span class="catalog-cat">' + esc(item.category) + '</span><span class="catalog-price">约 ¥' + esc(item.price) + '</span></span>' +
+              '<span class="catalog-meta"><span class="catalog-cat">' + esc(item.category) + '</span><span class="catalog-price">' + esc(priceText(item)) + '</span></span>' +
               '<span class="catalog-title">' + esc(item.name) + '</span>' +
               '<span class="catalog-shop">' + esc(item.shop) + ' · ' + esc(item.color) + ' · ' + esc(item.season) + '</span>' +
             '</span>' +
@@ -174,9 +186,17 @@
 
       container.querySelector('.catalog-chips').innerHTML = chipsHtml;
       container.querySelector('.catalog-grid').innerHTML = cardsHtml;
+      var more = container.querySelector('.catalog-more');
+      if (more) {
+        more.hidden = !filtered.length;
+        more.querySelector('.catalog-count').textContent = '共 ' + filtered.length + ' 件，已显示 ' + shown.length + ' 件';
+        var btn = more.querySelector('.catalog-more-btn');
+        btn.hidden = shown.length >= filtered.length;
+        btn.onclick = function () { limit += PAGE; draw(); var cards = container.querySelectorAll('.catalog-open'); if (cards[shown.length]) cards[shown.length].focus(); };
+      }
 
       container.querySelectorAll('.catalog-chips .chip').forEach(function (btn) {
-        btn.onclick = function () { activeCat = btn.dataset.cat; draw(); };
+        btn.onclick = function () { activeCat = btn.dataset.cat; limit = PAGE; draw(); };
       });
 
       container.querySelectorAll('.catalog-open').forEach(function (btn) {
@@ -200,7 +220,7 @@
 
     var searchInp = container.querySelector('.catalog-search');
     if (searchInp) {
-      searchInp.oninput = function () { query = searchInp.value.trim(); draw(); };
+      searchInp.oninput = function () { query = searchInp.value.trim(); limit = PAGE; draw(); };
     }
     draw();
   }
