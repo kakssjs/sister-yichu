@@ -751,6 +751,37 @@
     finally{if(isCurrentAccount(ticket)){state.itemSaving=false;setItemFormBusy(false);}}
   }
 
+  window.OutfitAppAddCatalogItem = async function (item) {
+    if (!state.dataReady) { toast('请先登录再加入衣橱', 'warn'); return; }
+    var ticket = accountTicket();
+    try {
+      if (!await ensureSession() || !isCurrentAccount(ticket)) return;
+      var row = {
+        name: String(item.name || '').slice(0, 40),
+        category: item.category || '上装',
+        color: String(item.color || '').slice(0, 20),
+        season: item.season || '四季',
+        tags: Array.isArray(item.tags) ? item.tags.slice(0, 10) : [],
+        note: [item.shop, item.price ? '参考价¥' + item.price : '', item.note].filter(Boolean).join(' · ').slice(0, 80),
+        owner_name: state.session.user.name,
+        image_path: null,
+        original_path: null,
+        cutout: false
+      };
+      var r = await cloud.database.from('wardrobe_items').insert(row).select();
+      assertAccount(ticket);
+      if (r.error || !r.data || !r.data.length) throw new Error(r.error && r.error.message || '加入衣橱失败');
+      state.wardrobe.unshift(r.data[0]);
+      renderCloset(); renderPicker(); renderManual(); renderReference(); updateCounts();
+      toast('已将「' + row.name + '」加入我的衣橱', 'ok');
+    } catch (e) {
+      if (isCurrentAccount(ticket)) toast(e.message || '加入衣橱失败', 'err');
+    }
+  };
+  if (window.OutfitCatalog && $('#shoppingCatalogSection')) {
+    window.OutfitCatalog.render($('#shoppingCatalogSection'));
+  }
+
   async function deleteItem(id) {
     var key='item:'+id;if(state.deleting.has(key)||state.deleting.has('cut:'+id)||(state.itemSaving&&String(state.editingItemId)===String(id)))return;state.deleting.add(key);
     var ticket=accountTicket();

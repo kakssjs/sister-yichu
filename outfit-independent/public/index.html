@@ -225,6 +225,19 @@
         <div class="add-actions"><span class="hint" id="addHint">照片仅在本机识别；季节按可见款式估计，可随时修改。</span><button type="button" class="btn-primary" id="saveItemBtn">保存到衣橱</button></div>
       </div>
 
+      <div class="card catalog-section" id="shoppingCatalogSection">
+        <details>
+          <summary class="catalog-summary">
+            <div><h3>购物网站现款参考衣橱</h3><p>除了上传自己的衣服，也可以直接挑选淘宝/电商热门单品加入衣橱，或复制淘宝链接去淘宝查看</p></div>
+          </summary>
+          <div class="catalog-toolbar">
+            <div class="chips catalog-chips"></div>
+            <input type="search" class="inp catalog-search" placeholder="搜索单品、品牌或风格（如：优衣库、学院、乐福鞋）" aria-label="搜索电商参考单品">
+          </div>
+          <div class="catalog-grid"></div>
+        </details>
+      </div>
+
       <div class="closet-layout">
         <nav class="closet-category-nav" aria-label="服装分类"><div class="chips" id="filterChips"></div></nav>
         <div class="closet-content">
@@ -351,6 +364,7 @@
 <script src="style-guide.js"></script>
 <script src="outfit-plan.js"></script>
 <script src="shopping.js"></script>
+<script src="shopping-catalog.js"></script>
 <script src="app.js"></script>
 <script src="pwa.js"></script>
 </body>

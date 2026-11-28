@@ -692,3 +692,21 @@ label.lbl:first-of-type{margin-top:0}
 }
 
 #autoBuilder.has-result{grid-template-columns:minmax(0,1fr)}
+
+/* Shopping Catalog & Copy Taobao Link */
+.catalog-section { margin-bottom: 18px; }
+.catalog-summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+.catalog-summary h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.catalog-summary p { margin: 0; font-size: 0.88rem; color: var(--muted, #7a6b5d); }
+.catalog-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 14px 0; }
+.catalog-search { max-width: 320px; flex: 1 1 220px; }
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.catalog-card { border: 1px solid var(--line, #eadcc6); border-radius: 14px; background: #fff; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.catalog-thumb { height: 110px; display: flex; align-items: center; justify-content: center; background: #fcf8ef; border-radius: 10px; overflow: hidden; }
+.catalog-thumb svg { width: 96px; height: 96px; }
+.catalog-meta { display: flex; justify-content: space-between; font-size: 0.8rem; color: #8c7760; }
+.catalog-price { font-weight: 600; color: #9c6431; }
+.catalog-title { margin: 0; font-size: 0.95rem; line-height: 1.35; }
+.catalog-shop { margin: 0; font-size: 0.8rem; color: #7a6b5d; }
+.catalog-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+.shopping-web-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
