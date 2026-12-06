@@ -976,6 +976,13 @@
   }
 
   /* ---------- 首次渲染：先用示例衣橱，读到账号和它的衣橱后再切过去 ---------- */
+  // 只在用户主动选择后，AI 面板才读取当前搭配；不自动上传本机照片。
+  window.WeaveTryonSelection=function(){
+    return {context:wState.temperature+'°C · '+wState.weather+' · '+wState.style+' · '+wState.occasion,
+      items:(currentPlan?currentPlan.items:[]).map(function(entry){return find(entry.id);}).filter(Boolean).slice(0,5).map(function(item){
+        return {name:item.name,category:item.category,image:item.image||null,src:item.src||(item.photo?photoUrl(item):null)};
+      })};
+  };
   renderAccountUi();
   refreshAll(false);
   syncAccount().then(function(){

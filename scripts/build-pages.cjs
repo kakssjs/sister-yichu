@@ -8,7 +8,7 @@ const catalogPhotos=fs.readdirSync(path.join(root,'outfit-independent/public/cat
 // 网页版：主页、登录 / 注册页、本机账号与数据（store.js）、自动识别（recognize.js + 预先算好的款式向量），以及和完整 App 共用的搭配规则、识别规则
 // 和参考衣橱（目录数据 shopping-catalog-data.js、渲染 shopping-catalog.js、单品主色 look-reference.js、复制淘宝链接 shopping.js）。
 const files=['index.html','login.html','register.html','download.html',
-  ...['home.css','home.js','download.css','download.js','store.js','account.js','recognize.js','clip-type-vectors.json'].map(n=>'homepage/'+n),
+  ...['home.css','home.js','billing.css','billing.js','download.css','download.js','store.js','account.js','recognize.js','clip-type-vectors.json'].map(n=>'homepage/'+n),
   ...photos,
   ...['icon.svg','style-guide.js','outfit-plan.js','garment-rules.js','shopping.js','look-reference.js','shopping-catalog-data.js','shopping-catalog.js'].map(n=>'outfit-independent/public/'+n),
   ...catalogPhotos];
@@ -17,4 +17,6 @@ for(const file of files)if(!fs.statSync(path.join(root,file),{throwIfNoEntry:fal
 for(const dir of ['homepage','outfit-independent'])fs.rmSync(path.join(destination,dir),{recursive:true,force:true});
 for(const file of files){const to=path.join(destination,file);fs.mkdirSync(path.dirname(to),{recursive:true});fs.copyFileSync(path.join(root,file),to);}
 fs.writeFileSync(path.join(destination,'.nojekyll'),'');
+// Functions 位于仓库根目录 functions/，由 Cloudflare Pages 编译；发布目录只放公开资产。
+for(const name of ['_routes.json','_headers'])fs.copyFileSync(path.join(root,'public-config',name),path.join(destination,name));
 console.log('Prepared GitHub Pages in docs/: '+files.length+' public homepage files, no private data.');

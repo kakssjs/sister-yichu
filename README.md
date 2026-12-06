@@ -1,5 +1,11 @@
 # 穿搭魔镜 · Weave Fit
 
+## 真人 AI 试穿与支付宝收费
+
+网页版新增云端 AI 效果图与支付宝购买入口：新云端账号免费 3 次；按次 0.5 元、月卡 10 元、季卡 25 元、年卡 88.88 元，会员有效期内不限次且不自动续费。需配置 Cloudflare Pages Functions + D1 + 私有 R2、图像 API 和支付宝商家应用后才能收款。原有衣橱仍在本机，AI 试穿会经用户同意上传本次所选照片；云端账号、订单和权益保存在服务端。
+
+**开通支付宝、配置部署及验收方法见 [PAYMENTS.md](PAYMENTS.md)。** 下文关于完全本机和静态托管的说明适用于原有衣橱功能，不适用于新增的云端 AI 与支付模块。
+
 整理自己的衣橱，按季节、温度和场合寻找搭配灵感。支持上装、下装、鞋子三行独立滑动，自己组合并收藏。
 
 > **English summary** — Weave Fit is a local-first digital wardrobe. Photograph your clothes, let on-device models fill in name, category, colour and season, then build outfits by temperature-aware rules or by swiping three rows (tops, bottoms, shoes) yourself. The full App runs on your own computer with Node.js 24 and SQLite; text AI, try-on images and Taobao product cards are optional add-ons you configure locally. The repository root is also a browser-only web version with local accounts, in-browser recognition (the same models and rules via transformers.js), profiles, posters and backups — everything stays in the visitor's browser.

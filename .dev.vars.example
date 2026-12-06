@@ -1,0 +1,5 @@
+# 仅供本地测试，正式密钥在 Cloudflare Pages 的 Secrets 中设置。
+# 支付宝应用私钥必须是 PKCS#8 PEM；支付宝公钥是 PUBLIC KEY PEM。
+ALIPAY_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+ALIPAY_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"
+IMAGE_API_KEY=""

@@ -1,0 +1,231 @@
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  if (!$('ai-studio')) return;
+  var service = {}, user = null, state = { orders: [], generations: [] }, buying = false, generating = false;
+  var selection = [], selectionContext = '', pendingOrder = null, paymentUrl = '', timer = null, polls = 0, refreshing = false;
+  var planNames = { single: '单次生成', month: '月卡', quarter: '季卡', year: '年卡' };
+  var authForm = $('cloudAuth'), tryonForm = $('tryonForm');
+  function message(id, text) { $(id).textContent = text; }
+  function date(time) { return new Date(time * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }); }
+  async function api(path, options) {
+    var response = await fetch(path, Object.assign({ credentials: 'same-origin', cache: 'no-store' }, options || {}));
+    var data;
+    try { data = await response.json(); } catch (_) { throw new Error('云端 AI 服务尚未部署，请稍后再试。'); }
+    if (!response.ok) { var error = new Error(data.error || '操作失败，请稍后重试'); error.status = response.status; throw error; }
+    return data;
+  }
+  function post(path, data) { return api(path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, user ? { 'X-Weave-Account': user.username } : {}), body: JSON.stringify(data || {}) }); }
+  function savePending() {
+    try { sessionStorage.setItem('weave-ai-order', JSON.stringify({ username: user.username, id: pendingOrder })); } catch (_) {}
+  }
+  function clearPending() {
+    pendingOrder = null; paymentUrl = ''; $('paymentPending').hidden = true;
+    try { sessionStorage.removeItem('weave-ai-order'); } catch (_) {}
+  }
+  function render() {
+    authForm.hidden = !!user; $('cloudLogout').hidden = !user; $('cloudHistory').hidden = !user;
+    $('cloudLogout').disabled = generating || buying;
+    $('cloudBalance').textContent = user ? user.username + ' · 免费剩余 ' + user.freeRemaining + ' 次 · 已购剩余 ' + user.credits + ' 次 · ' +
+      (user.member ? '会员至 ' + date(user.subscriptionExpires) : '暂无有效会员') : '登录后查看免费次数和会员权益。';
+    document.querySelectorAll('[data-buy]').forEach(function (button) { button.disabled = !service.paymentsReady || buying; });
+    authForm.querySelectorAll('button[type=submit]').forEach(function (button) { button.disabled = !service.accountsReady; });
+    $('tryonGenerate').disabled = !service.imagesReady || generating || state.generations.some(function (g) { return g.status === 'pending'; });
+    $('tryonGenerate').textContent = generating ? '正在生成，请耐心等待…' : '生成真人穿搭图';
+    renderHistory();
+  }
+  function button(text, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', fn); return b; }
+  function renderHistory() {
+    $('cloudOrders').replaceChildren(); $('cloudGenerations').replaceChildren();
+    state.orders.forEach(function (order) {
+      var li = document.createElement('li');
+      li.textContent = date(order.createdAt) + ' · ' + planNames[order.plan] + ' · ¥' + (order.amountFen / 100).toFixed(2) + ' · ' +
+        ({ pending: '待确认', paid: '已支付', closed: '已关闭' }[order.status]);
+      if (order.status === 'pending') li.appendChild(button('查询支付结果', function () {
+        pendingOrder = order.id; paymentUrl = ''; polls = 0; savePending(); checkPayment().catch(function (e) { message('paymentStatus', e.message); }); schedule();
+      }));
+      $('cloudOrders').appendChild(li);
+    });
+    state.generations.forEach(function (generation) {
+      var li = document.createElement('li');
+      li.textContent = date(generation.createdAt) + ' · ' + ({ pending: '生成中', succeeded: generation.imageUrl ? '已生成' : '图片已过期', failed: '生成失败，次数已退回' }[generation.status]);
+      if (generation.imageUrl) li.appendChild(button('查看效果图', function () { showImage(generation); }));
+      $('cloudGenerations').appendChild(li);
+    });
+    if (!state.orders.length) { var o = document.createElement('li'); o.textContent = '还没有订单'; $('cloudOrders').appendChild(o); }
+    if (!state.generations.length) { var g = document.createElement('li'); g.textContent = '还没有生成记录'; $('cloudGenerations').appendChild(g); }
+  }
+  function showImage(generation) {
+    if (!generation.imageUrl) return;
+    $('tryonImage').src = generation.imageUrl;
+    $('tryonDownload').href = generation.imageUrl;
+    $('tryonResult').hidden = false; $('tryonPlaceholder').hidden = true;
+  }
+  async function refresh() {
+    var data = await api('/api/me'); user = data.user; state = data;
+    if (!user) { state.orders = []; state.generations = []; clearPending(); }
+    render();
+    if (!generating && state.generations[0]?.status === 'succeeded') showImage(state.generations[0]);
+    schedule();
+  }
+  function needLogin() {
+    if (user) return false;
+    message('cloudAuthStatus', '请先登录或注册云端 AI 账号，再生成或购买。');
+    authForm.elements.username.focus(); return true;
+  }
+  function schedule() {
+    if (timer || !user || polls >= 180) return;
+    if (!pendingOrder && !state.generations.some(function (g) { return g.status === 'pending'; })) return;
+    timer = setTimeout(async function () {
+      timer = null;
+      if (document.hidden) { schedule(); return; }
+      polls++;
+      try { if (pendingOrder) await checkPayment(); else await refresh(); } catch (_) { /* 网络恢复后继续查单 */ }
+      schedule();
+    }, 10000);
+  }
+  authForm.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    var action = event.submitter?.value || ($('cloudRecoveryField').hidden ? 'login' : 'recover');
+    message('cloudAuthStatus', '正在处理…');
+    authForm.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    try {
+      var data = await post('/api/auth/' + action, { username: authForm.elements.username.value, password: authForm.elements.password.value, recoveryCode: authForm.elements.recoveryCode.value });
+      authForm.elements.password.value = ''; authForm.elements.recoveryCode.value = '';
+      user = data.user;
+      if (data.recoveryCode) { $('cloudRecoveryCode').textContent = data.recoveryCode; $('cloudRecovery').hidden = false; }
+      message('cloudAuthStatus', action === 'register' ? '注册成功，已领取 3 次免费 AI 试穿。请保存找回码。' : '已登录云端 AI 账号。');
+      await refresh(); restorePending();
+    } catch (e) { message('cloudAuthStatus', e.message); }
+    finally { authForm.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); render(); }
+  });
+  $('cloudRecoverToggle').addEventListener('click', function () {
+    var recover = $('cloudRecoveryField').hidden;
+    $('cloudRecoveryField').hidden = !recover; $('cloudRecoverSubmit').hidden = !recover;
+    authForm.elements.recoveryCode.required = recover;
+    authForm.querySelectorAll('[value=login],[value=register]').forEach(function (b) { b.hidden = recover; });
+    authForm.elements.password.autocomplete = recover ? 'new-password' : 'current-password';
+    $('cloudRecoverToggle').textContent = recover ? '返回登录' : '忘记密码';
+    message('cloudAuthStatus', recover ? '输入云端账号、注册时的云端找回码，以及你要设置的新密码。' : '');
+  });
+  $('cloudRecoveryDismiss').addEventListener('click', function () { $('cloudRecovery').hidden = true; $('cloudRecoveryCode').textContent = ''; });
+  $('cloudLogout').addEventListener('click', async function () {
+    try {
+      await post('/api/auth/logout'); user = null; state = { orders: [], generations: [] };
+      clearPending(); clearTimeout(timer); timer = null;
+      $('tryonImage').removeAttribute('src'); $('tryonDownload').removeAttribute('href'); $('tryonResult').hidden = true; $('tryonPlaceholder').hidden = false;
+      $('cloudRecovery').hidden = true; $('cloudRecoveryCode').textContent = ''; render(); message('cloudAuthStatus', '已退出云端 AI 账号。');
+    } catch (e) { message('cloudAuthStatus', e.message); }
+  });
+  async function compress(file) {
+    if (!file || file.size > 16 * 1024 * 1024) throw new Error('请使用不超过 16 MB 的 JPG、PNG 或 WebP 图片。');
+    var bitmap;
+    try { bitmap = await createImageBitmap(file); } catch (_) { throw new Error('无法读取照片，请换一张 JPG、PNG 或 WebP。'); }
+    if (bitmap.width * bitmap.height > 40000000) { bitmap.close(); throw new Error('照片像素过高，请先缩小后上传。'); }
+    try {
+      var scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height)), canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      var ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.88); });
+      if (!blob || blob.size > 4 * 1024 * 1024) throw new Error('照片压缩失败，请选择较小的图片。');
+      return blob;
+    } finally { bitmap.close(); }
+  }
+  $('useCurrentOutfit').addEventListener('click', async function () {
+    var current = window.WeaveTryonSelection?.();
+    if (!current?.items.length) { message('outfitSelection', '请先在「看天穿衣」中选好搭配。'); return; }
+    var b = this; b.disabled = true; message('outfitSelection', '正在准备当前搭配的服装参考图…');
+    try {
+      var next = [];
+      for (var item of current.items) {
+        var blob = item.image;
+        if (!blob && item.src) { var response = await fetch(item.src); if (response.ok) blob = await response.blob(); }
+        if (blob) next.push(await compress(blob));
+      }
+      if (!next.length) throw new Error('当前搭配没有可用的服装照片，请手动上传参考图。');
+      selection = next; selectionContext = current.context; tryonForm.elements.garments.value = '';
+      tryonForm.elements.outfit.value = current.items.map(function (i) { return i.category + '：' + i.name; }).join('；');
+      message('outfitSelection', '已选中 ' + next.length + ' 张服装参考图 · ' + current.context + '。也可以重新手动上传。');
+    } catch (e) { message('outfitSelection', e.message); }
+    finally { b.disabled = false; }
+  });
+  tryonForm.elements.garments.addEventListener('change', function () {
+    selection = []; selectionContext = '';
+    message('outfitSelection', this.files.length ? '已选择 ' + this.files.length + ' 张服装图；生成前请核对（最多 5 张）。' : '请选择 1–5 张服装图，或使用当前搭配。');
+  });
+  tryonForm.addEventListener('submit', async function (event) {
+    event.preventDefault(); if (needLogin() || generating) return;
+    if (!user.member && user.freeRemaining < 1 && user.credits < 1) { message('tryonStatus', '次数已用完，请在下方用支付宝购买。'); return; }
+    generating = true; polls = 0; render(); message('tryonStatus', '正在准备照片，随后开始生成，请保持页面打开…');
+    var userAtStart = user.username;
+    try {
+      var files = Array.from(tryonForm.elements.garments.files);
+      if (files.length > 5) throw new Error('一次最多上传 5 张服装参考图。');
+      var garments = files.length ? await Promise.all(files.map(compress)) : selection;
+      if (!garments.length) throw new Error('请上传服装参考图，或点击使用当前搭配。');
+      var form = new FormData(); form.append('person', await compress(tryonForm.elements.person.files[0]), 'person.jpg');
+      garments.forEach(function (blob, i) { form.append('garment', blob, 'garment-' + i + '.jpg'); });
+      form.set('outfit', tryonForm.elements.outfit.value); form.set('context', selectionContext); form.set('consent', tryonForm.elements.consent.checked ? 'yes' : 'no');
+      message('tryonStatus', 'AI 正在生成你的真人穿搭图，通常需要几分钟，请勿重复点击。');
+      var data = await api('/api/generate', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Weave-Account': userAtStart }, body: form });
+      if (user?.username === userAtStart) {
+        if (data.generation.status === 'succeeded') { showImage(data.generation); message('tryonStatus', '效果图已生成，请及时下载。AI 效果仅供参考。'); }
+        else message('tryonStatus', '图片正在处理中，可在生成记录中查看状态。');
+      }
+    } catch (e) {
+      if (user?.username === userAtStart) message('tryonStatus', e.status ? e.message : '请求未完成：' + e.message + ' 如已提交生成，请先查看下方记录；中断的生成在提交满 10 分钟后刷新账号可退回次数。');
+    } finally { generating = false; try { await refresh(); } catch (_) {} render(); }
+  });
+  document.querySelectorAll('[data-buy]').forEach(function (b) {
+    b.addEventListener('click', async function () {
+      if (needLogin() || buying) return;
+      if (pendingOrder) { message('paymentStatus', '请先处理当前订单，或从最近订单查询结果。'); return; }
+      buying = true; render(); message('paymentStatus', '正在创建支付宝订单…');
+      try {
+        var data = await post('/api/orders', { plan: b.dataset.buy, device: /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'mobile' : 'desktop' });
+        pendingOrder = data.order.id; paymentUrl = data.paymentUrl; polls = 0; savePending();
+        $('paymentSummary').textContent = planNames[data.order.plan] + ' · ¥' + (data.order.amountFen / 100).toFixed(2) + ' · 订单 ' + pendingOrder;
+        $('paymentLink').href = paymentUrl; $('paymentLink').hidden = false; $('paymentPending').hidden = false;
+        message('paymentStatus', '订单已创建，点击下方按钮，前往支付宝官方收银台付款。'); await refresh(); schedule();
+      } catch (e) { message('paymentStatus', e.message); }
+      finally { buying = false; render(); }
+    });
+  });
+  async function checkPayment() {
+    if (!pendingOrder || !user || refreshing) return;
+    refreshing = true;
+    try {
+      var data = await api('/api/orders/' + pendingOrder);
+      if (data.order.status === 'paid') { clearPending(); message('paymentStatus', '支付宝付款成功，权益已开通。'); }
+      else if (data.order.status === 'closed') { clearPending(); message('paymentStatus', '订单已关闭，可以重新购买。'); }
+      else {
+        $('paymentPending').hidden = false; $('paymentLink').hidden = !paymentUrl;
+        message('paymentSummary', '订单 ' + pendingOrder + ' · 正在等待支付宝确认。');
+        message('paymentStatus', '尚未确认到账。已付款请稍候，系统会自动查询；请勿重复付款。');
+        // 30 分钟后收银台订单失效；保留历史订单供之后查账，允许新建订单。
+        if (data.order.createdAt < Date.now() / 1000 - 31 * 60) { clearPending(); message('paymentStatus', '当前付款时限已结束。已付款请在订单记录中查询，未付款可重新下单。'); }
+      }
+      await refresh();
+    } finally { refreshing = false; }
+  }
+  $('paymentCheck').addEventListener('click', function () { checkPayment().catch(function (e) { message('paymentStatus', e.message); }); });
+  $('paymentDismiss').addEventListener('click', function () { clearPending(); message('paymentStatus', '已收起订单，可在订单记录中查询支付结果。'); });
+  function restorePending() {
+    if (!user) return;
+    var returned = new URL(location.href).searchParams.get('order');
+    if (returned && /^WF[a-f0-9]{32}$/.test(returned) && state.orders.some(function (o) { return o.id === returned; })) pendingOrder = returned;
+    if (!pendingOrder) {
+      try { var saved = JSON.parse(sessionStorage.getItem('weave-ai-order')); if (saved?.username === user.username) pendingOrder = saved.id; } catch (_) {}
+    }
+    if (pendingOrder) { polls = 0; checkPayment().catch(function (e) { message('paymentStatus', e.message); }); schedule(); }
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && user) refresh().then(restorePending).catch(function () {}); });
+  (async function () {
+    try {
+      service = await api('/api/status');
+      message('cloudService', !service.accountsReady ? '云端 AI 服务尚未开通，暂不接受购买。' : !service.imagesReady ? 'AI 图像服务正在配置，暂不接受购买。' : !service.paymentsReady ? 'AI 试穿可体验，支付宝收款尚未开通，暂不接受购买。' : service.sandbox ? '当前为支付宝沙箱测试环境，不是真实收款。' : '新账号免费体验 3 次 · 仅支持支付宝 · 生成失败退回次数');
+      await refresh(); restorePending();
+    } catch (e) { message('cloudService', e.message); }
+    render();
+  })();
+})();

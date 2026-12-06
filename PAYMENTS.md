@@ -1,0 +1,105 @@
+# 支付宝收费与真人 AI 试穿上线说明
+
+代码实现已完成；正式收款需要你自己的支付宝商家应用、图像 API，以及 Cloudflare 资源。未配置时页面会提示服务未开通，并禁止购买。
+
+## 当前收费规则
+
+| 方案 | 人民币价格 | 权益 |
+| --- | --- | --- |
+| 新云端账号 | 免费 | 3 次真人穿搭效果图 |
+| 按次购买 | 0.50 元 | 增加 1 次，长期有效 |
+| 月卡 | 10.00 元 | 1 个自然月内不限次 |
+| 季卡 | 25.00 元 | 3 个自然月内不限次 |
+| 年卡 | 88.88 元 | 12 个自然月内不限次 |
+
+会员不自动续费，续购从原到期时间延长；已过期的从支付确认时开始。使用中国时区，月末取目标月最后一天，例如 1 月 31 日买月卡到 2 月最后一天。会员优先使用，保留免费和已购次数；无会员时先用免费次数，再用已购次数。每账号同时生成一张，正常失败立即返还预扣次数；请求中断后最迟在下次刷新账号且距离提交超过 10 分钟时释放预扣。生成图片私密保存 7 天，可下载。
+
+衣橱管理、浏览器识别、规则搭配、收藏和海报继续免费。云端 AI 账号独立于原本机账号，可以跨设备登录；原衣橱数据不会自动迁移或上传。注册时只显示一次云端找回码，用户应保存，重设密码时会轮换找回码并注销旧会话。
+
+## 1. 先开通支付宝
+
+1. 登录[支付宝商家中心](https://qy.alipay.com/signing/home.htm)和[支付宝开放平台](https://open.alipay.com/)，按后台要求完成商家主体认证。是否需要营业执照、网站备案、独立域名及其他经营资料，以你的产品申请页面和审核结果为准；不能保证 `pages.dev` 测试域名能通过审核。
+2. 本实现使用**电脑网站支付**（`alipay.trade.page.pay`）和**手机网站支付**（`alipay.trade.wap.pay`）。分别申请并签约，两种终端都要用时需两项权限。普通个人收款码不具备本实现依赖的订单查验接口，不能代替商家应用。
+3. 在开放平台创建或关联应用，取得 `App ID`，使应用上线并具备对应支付权限。
+4. 采用 **RSA2 普通公钥模式**，生成 2048 位 RSA 密钥。把应用公钥上传到支付宝；应用私钥保存在服务端。取得**支付宝公钥**（不同于应用公钥）用于验证通知与查询结果。
+5. 记录商家 UID（`seller_id`），填写 `ALIPAY_SELLER_ID`。当前代码不支持支付宝证书模式；不要混用公钥与证书文件。
+6. 异步通知地址为 `https://weave-fit-web.pages.dev/api/alipay/notify`。代码每次下单会自动传入；若更换域名，同时更新 `APP_ORIGIN`。
+
+不要把应用私钥、图像 API Key 发到聊天、前端代码、GitHub 或截图里。无需授权用户支付宝登录；用户在支付宝官方收银台付款，资金进入你配置的支付宝商家账户。
+
+## 2. Cloudflare 配置
+
+现有网站继续使用 Cloudflare Pages，新增 Pages Functions、D1 数据库与私有 R2 桶。Cloudflare 官方文档：[Functions](https://developers.cloudflare.com/pages/functions/get-started/)、[资源绑定](https://developers.cloudflare.com/pages/functions/bindings/)。
+
+在本仓库根目录使用 Node.js 24+ 和 pnpm：
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec wrangler login
+pnpm exec wrangler d1 create weave-fit-billing
+pnpm exec wrangler r2 bucket create weave-fit-private-images
+```
+
+复制 `wrangler.jsonc.example` 为 `wrangler.jsonc`，填写新建 D1 返回的 `database_id`、你的 App ID 与 seller ID。配置文件已排除提交，防止你误提交配置；示例没有真实凭证。然后执行：
+
+```sh
+pnpm exec wrangler d1 migrations apply weave-fit-billing --remote
+pnpm test
+pnpm build
+```
+
+在 Cloudflare 的 `weave-fit-web` Pages 项目中设置：
+
+| 项目 | 值 |
+| --- | --- |
+| 仓库根目录 | 仓库根目录，不能设置成 `docs` |
+| 构建命令 | `pnpm build`（或 `node scripts/build-pages.cjs`） |
+| 输出目录 | `docs` |
+| D1 绑定 | `DB` → `weave-fit-billing` |
+| R2 绑定 | `IMAGES` → `weave-fit-private-images` |
+| 环境变量 | `APP_ORIGIN=https://weave-fit-web.pages.dev` |
+| 环境变量 | `ALIPAY_APP_ID=你的支付宝AppID` |
+| 环境变量 | `ALIPAY_SELLER_ID=你的支付宝商家UID` |
+| 环境变量 | `IMAGE_API_URL=支持 Images Edit 的 HTTPS 接口` |
+| 环境变量 | `IMAGE_MODEL=图像服务支持的模型名` |
+| Secret | `ALIPAY_PRIVATE_KEY=PKCS#8格式的应用私钥PEM` |
+| Secret | `ALIPAY_PUBLIC_KEY=支付宝公钥PEM` |
+| Secret | `IMAGE_API_KEY=图像接口密钥` |
+
+PEM 可以使用真实换行，也支持 `\n`。私钥必须以 `BEGIN PRIVATE KEY` 开头，不能直接使用 `BEGIN RSA PRIVATE KEY` 的 PKCS#1 格式。转换可用 `openssl pkcs8 -topk8 -nocrypt -in app-private-rsa.pem -out app-private-pkcs8.pem`，只在自己的电脑处理。
+
+**保持 R2 私有，不启用 r2.dev 公开访问或公开自定义域名。**为桶中 `results/` 前缀添加 7 天自动删除生命周期规则；接口也会在 7 天后拒绝访问，但实际存储删除依赖此规则。生成图只能通过登录后的 `/api/images/:id` 读取，其他账号无法访问。
+
+Pages 配置有两种方式：CLI 部署使用本地 `wrangler.jsonc`；Git 自动部署时，你可以把填好 D1/R2 非敏感绑定的配置提交到仓库（先移除相应忽略规则），或者直接在 Pages 控制台配置绑定及变量。不要把真实密钥放入配置文件。控制台设置好后重新部署。直接在控制台拖拽 `docs` 静态目录不会编译仓库根目录的 Functions；需要 Git 构建或 Wrangler CLI。
+
+已有 Pages Git 集成可在正常发布变更后触发构建；手动部署命令如下（本次没有执行线上发布）：
+
+```sh
+pnpm exec wrangler pages deploy docs --project-name weave-fit-web
+```
+
+Production 和 Preview 必须使用不同的数据库、桶和支付宝配置。预览域名的 `APP_ORIGIN` 需精确配置，不要让预览访问生产订单与真实密钥。沙箱测试设置 `ALIPAY_SANDBOX=true` 并换成**全部沙箱凭证**；页面会显示沙箱标记。正式收款时移除该变量或设为 `false`。
+
+本地开发：配置 `.dev.vars`（参考示例）和 `wrangler.jsonc`，把 `APP_ORIGIN` 临时设为 `http://localhost:8788`，执行 `pnpm db:local`、`pnpm build`、`pnpm dev`。本机 HTTP 的 localhost 被浏览器视为安全来源；普通局域网 HTTP 不适合用于 Secure Cookie 登录。本机回调不可被支付宝访问；完整支付需要可公开访问的 HTTPS 沙箱部署。
+
+## 3. 图像服务与成本
+
+复用现有独立版的 Images Edit 协议：HTTPS POST multipart，包含 `model`、`n=1`、`size=1024x1536`、`prompt`、多个 `image[]`；服务必须返回 `data[0].b64_json`。不接受外部图片 URL 代替结果。模型名和权限以你接入服务商为准，示例默认沿用原项目的 `gpt-image-2`，不表示该模型已为你的账户开通。
+
+输入是本人照片和 1–5 张服装参考图，上传前在浏览器压缩，服务器限制总请求 12 MB、单图 4 MB；图像 API 超时 180 秒。输入照片不写入 D1/R2 或日志，服务商可能自行保留输入，请在上线隐私政策中说明实际服务商及数据处理规则。输出图存入私有 R2，生成记录存在 D1。不得把 API Key 放在浏览器。
+
+按次 0.5 元和会员不限次是本次实现的产品定价，**不代表图像服务成本低于该金额**。请先查实际图像 API 账单，并在正式接受付款前确认能承担订阅使用量；当前只限制单账号并发与短期请求频率，没有擅自增加会员次数上限。免费次数按服务端云端账号记录，并限制同一 IP 注册频率；没有手机号实名认证，因此不能保证阻止同一人使用不同 IP 注册多个账号。
+
+## 4. 验收
+
+- 访问 `/api/status`，检查账号、图片、支付三项是否就绪；仅有静态页面时购买入口禁用。
+- 注册云端账号，记录找回码，成功生成 3 次后第 4 次要求购买；生成失败不应扣次数。
+- 在沙箱中验证电脑与手机下单；收银台金额必须分别为 `0.50`、`10.00`、`25.00`、`88.88`。
+- 确认支付成功后到账一次：通知重复投递、通知与手动查询同时完成，也不能重复发放权益。关闭网页再登录仍可从订单记录查询。
+- 直接伪造回跳 URL、改前端余额、改下单金额或冒充其他用户均不能开通权益。
+- 验证会员续费叠加、到期后使用剩余次数，以及照片访问的账号隔离和过期限制。
+- 本地 `pnpm test` 验证密码登录、找回码轮换、签名、幂等、计费和私有图片访问；测试使用临时内存数据库及合成响应，不会扣真实费用。仍需在你的实际 Cloudflare 与支付宝沙箱上联调，然后由你确认一次真实小额交易。
+
+订单以支付宝验签通知或验签查询结果为准，浏览器跳回页面不会开通权益。D1 触发器在订单状态更新的同一事务中发放权益，在失败状态转换的同一事务中退回生成次数。金额使用整数分，交易号唯一。支付回调固定返回纯文本 `success` / `failure`。
+
+本次未实现自助退款、运营管理后台或定时全量对账。已支付订单不会因后续 `TRADE_CLOSED` 通知自动撤销权益，避免把退款和正常关闭混淆。需要退款时，应由商家在支付宝后台处理，并人工核对用户尚未使用的权益，备份 D1 后同步更正；正式上线前请制定并公开你的售后规则、商家名称及联系方式。生产数据需要定期备份；对待确认订单可从订单记录触发查单。
