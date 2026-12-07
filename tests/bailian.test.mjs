@@ -27,6 +27,7 @@ test('Bailian sends the person first and all five garments, stores chunked priva
     assert.equal(new URL(url).hostname, 'dashscope.aliyuncs.com');
     assert.equal(options.headers.Authorization, 'Bearer synthetic-bailian-secret');
     assert.equal(options.headers['Content-Type'], 'application/json');
+    assert.equal(options.redirect, 'manual', 'do not forward authorization to a redirect destination');
     const body = JSON.parse(options.body), content = body.input.messages[0].content;
     assert.equal(body.model, 'qwen-image-2.1-turbo'); assert.equal(content.length, 7);
     assert.match(content[0].image, /^data:image\/png;base64,/); assert.ok(content[6].text.includes('第一张'));
@@ -53,6 +54,11 @@ test('exhausted provider quota and invalid results refund attempts without expos
   await assert.rejects(generate(formRequest(), env, owner, async () => Response.json({ output: { choices: [{ message: { content: [{ image: 'https://untrusted.invalid/secret' }] } }] } })), { status: 502 });
   assert.equal((await first(env.DB, 'SELECT * FROM users')).free_used, 0);
   assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM wardrobe_photos').get().n, 0);
+  await assert.rejects(generate(formRequest(), env, owner, async (url, options) => {
+    assert.equal(options.redirect, 'manual');
+    return new Response(null, { status: 302, headers: { location: 'https://untrusted.invalid/' } });
+  }), { status: 502 });
+  assert.equal((await first(env.DB, 'SELECT * FROM users')).free_used, 0);
 });
 
 test('seven-day cleanup removes generated result chunks while preserving wardrobe photos and current results', async () => {

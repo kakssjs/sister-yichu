@@ -57,7 +57,9 @@ export async function editImage(env, { person, garments, prompt }, fetcher = fet
     body.append('image[]', person, 'person.' + person.type.split('/')[1]);
     garments.forEach((blob, i) => body.append('image[]', blob, 'garment-' + i + '.' + blob.type.split('/')[1]));
   }
-  const response = await fetcher(endpoint, { method: 'POST', headers, body, redirect: 'error', signal: AbortSignal.timeout(180000) });
+  // Manual mode is supported by earlier Workers runtimes and never forwards the key.
+  const response = await fetcher(endpoint, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(180000) });
+  if (response.status >= 300 && response.status < 400) providerFailure('unexpected_redirect', response.status);
   let data;
   try { data = JSON.parse(new TextDecoder().decode(await limitedBody(response, response.ok ? 30 * 1024 * 1024 : 65536))); }
   catch { providerFailure('response_not_json', response.status); }
