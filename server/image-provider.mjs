@@ -22,7 +22,7 @@ export function base64(bytes) {
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
 }
 async function dataUrl(blob) { return 'data:' + blob.type + ';base64,' + base64(new Uint8Array(await blob.arrayBuffer())); }
-function providerFailure(code) {
+function providerFailure(code, status) {
   // Only our own fixed messages may cross the API boundary, never upstream text.
   const messages = {
     'AllocationQuota.FreeTierOnly': 'AI 服务免费额度已用完或已过期，次数已退回',
@@ -33,6 +33,9 @@ function providerFailure(code) {
   };
   const error = new Error('Image provider failed');
   error.publicMessage = messages[code];
+  const known = new Set([...Object.keys(messages), 'InvalidParameter', 'InvalidParameterValue', 'AccessDenied', 'AccessDenied.Unpurchased', 'access_denied', 'invalid_api_key', 'ModelNotFound', 'ServiceUnavailable', 'InternalError', 'response_not_json', 'response_not_image', 'response_invalid_base64']);
+  error.safeCode = known.has(code) ? code : 'unknown';
+  error.safeStatus = status || null;
   throw error;
 }
 export async function editImage(env, { person, garments, prompt }, fetcher = fetch) {
@@ -57,13 +60,13 @@ export async function editImage(env, { person, garments, prompt }, fetcher = fet
   const response = await fetcher(endpoint, { method: 'POST', headers, body, redirect: 'error', signal: AbortSignal.timeout(180000) });
   let data;
   try { data = JSON.parse(new TextDecoder().decode(await limitedBody(response, response.ok ? 30 * 1024 * 1024 : 65536))); }
-  catch { providerFailure(); }
-  if (!response.ok || data.code) providerFailure(data.code);
+  catch { providerFailure('response_not_json', response.status); }
+  if (!response.ok || data.code) providerFailure(data.code, response.status);
   let encoded;
   if (env.IMAGE_PROVIDER === 'bailian') {
     const result = data.output?.choices?.[0]?.message?.content?.find(entry => typeof entry.image === 'string')?.image;
     // Base64 avoids publishing the result or following an untrusted provider URL.
-    if (typeof result !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/.test(result)) providerFailure();
+    if (typeof result !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/.test(result)) providerFailure('response_not_image', response.status);
     encoded = result.slice(result.indexOf(',') + 1);
   } else encoded = data.data?.[0]?.b64_json;
   if (typeof encoded !== 'string' || !encoded.length || encoded.length > 28 * 1024 * 1024) providerFailure();
