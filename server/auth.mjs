@@ -1,4 +1,5 @@
 import { now, fail, first, run, statement, sha, random, passwordHash, equal, rate, ipKey, bodyJSON, json } from './common.mjs';
+import {databasePhotos} from './photo-storage.mjs';
 const COOKIE = '__Host-weave-cloud';
 export function tokenFrom(request) {
   return request.headers.get('cookie')?.split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || '';
@@ -76,6 +77,7 @@ export async function accountSecurity(request,env,user,action){
       statement(env.DB,"UPDATE generations SET status='failed' WHERE user_id=? AND status='pending' AND EXISTS(SELECT 1 FROM users WHERE id=? AND disabled=1)",user.id,user.id)
     ]);
     if(!changed[0].meta.changes)fail(409,'账号状态已变化，请重新登录');
+    await databasePhotos(env.DB).deletePrefix('wardrobe/'+user.id+'/');
     for(const [bucket,prefix] of [[env.WARDROBE,'wardrobe/'+user.id+'/'],[env.IMAGES,'results/'+user.id+'/']]){
       if(!bucket)continue;let cursor;
       do{const page=await bucket.list({prefix,cursor});await Promise.all(page.objects.map(x=>bucket.delete(x.key)));cursor=page.truncated?page.cursor:undefined;}while(cursor);

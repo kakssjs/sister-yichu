@@ -1,14 +1,16 @@
 # 账号与衣橱云同步
 
-网页版现在使用同一个云端账号保存衣橱、照片、收藏、个人档案和 AI 权益。账户信息和单品资料存于 D1，衣橱照片存于独立私有 R2；登录、注册及找回密码继续使用 HttpOnly / Secure Cookie。已有 AI 账号可直接使用，不再另建衣橱账号。
+网页版现在使用同一个云端账号保存衣橱、照片、收藏、个人档案和 AI 权益。账户信息和单品资料存于 D1；衣橱照片支持 D1 私密分块存储或独立私有 R2。登录、注册及找回密码继续使用 HttpOnly / Secure Cookie。已有 AI 账号可直接使用，不再另建衣橱账号。
+
+当前上线方案使用 `WARDROBE_STORAGE=d1`，无需先开通 R2。照片每 512 KB 分块，不进入网页公开目录或 Service Worker 缓存。之后绑定 `WARDROBE` 私有 R2 桶时，新照片存入 R2，旧 D1 照片仍可登录读取。D1 的容量和请求限制仍适用；当前 Free 计划单库上限 500 MB，照片较多时应扩展到 R2，参见 [Cloudflare D1 官方限制](https://developers.cloudflare.com/d1/platform/limits/)。AI 生成结果仍需要独立的 `IMAGES` 存储和图像服务。
 
 ## 部署开关与顺序
 
 必须登录拥有现有 `weave-fit-web` Pages 项目的 Cloudflare 账号。只有 GitHub 仓库协作者权限，不能配置 Cloudflare 的数据库和存储。先在正确账号检查现有资源；有同名业务数据库时直接复用。
 
 1. 没有 D1 时创建 `weave-fit-billing`，绑定名称为 `DB`。在 `wrangler.jsonc` 中填写真实数据库 ID，不能使用本地测试的占位 ID。
-2. 在数据库上应用 `migrations/0001_billing.sql` 与 `migrations/0002_cloud_wardrobe.sql`。已有数据库使用迁移命令只执行尚未应用的文件，不能重新初始化或清空原表。
-3. 创建私有 R2 桶 `weave-fit-wardrobe`，绑定名称为 `WARDROBE`。不开启公开访问，不设置图片 7 天过期规则。AI 生成图的 `IMAGES` 桶继续单独使用。
+2. 在数据库上应用 `migrations/` 中全部迁移，包括 `0003_private_photos.sql`。已有数据库使用迁移命令只执行尚未应用的文件，不能重新初始化或清空原表。
+3. 使用 D1 照片方案时设置 `WARDROBE_STORAGE=d1`；使用 R2 时创建私有桶 `weave-fit-wardrobe`，绑定名称为 `WARDROBE`。不开启公开访问，不设置图片 7 天过期规则。AI 生成图的 `IMAGES` 桶继续单独使用。
 4. 在现有 Pages 项目的 Production 环境设置 `APP_ORIGIN=https://weave-fit-web.pages.dev`，完成绑定与迁移后才设置 `WARDROBE_ENABLED=true`。
 5. 构建并重新部署现有项目。Preview 环境应使用独立测试数据库和存储桶，不能连接生产用户资料。
 
@@ -22,7 +24,7 @@ pnpm exec wrangler d1 migrations apply weave-fit-billing --remote
 pnpm build
 ```
 
-云同步启用条件是 `/api/status` 返回 `wardrobeReady: true`；单纯将新版网页上传，不会创建 D1 或 R2。未开通时页面会明确提示，保留旧账号的本机读写，不会把它显示为云端保存；新云端注册暂不可用。
+云同步启用条件是 `/api/status` 返回 `wardrobeReady: true`；照片后端由 `wardrobeStorage` 返回 `d1` 或 `r2`。单纯将新版网页上传，不会创建 D1 或 R2。未开通时页面会明确提示，保留旧账号的本机读写，不会把它显示为云端保存；新云端注册暂不可用。
 
 Cloudflare 官方文档说明了 [D1 的迁移记录和按序执行机制](https://developers.cloudflare.com/d1/reference/migrations/)，以及 [Pages Functions 的资源绑定和重新部署](https://developers.cloudflare.com/pages/functions/bindings/)。
 

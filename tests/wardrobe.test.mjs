@@ -116,3 +116,20 @@ test('account deletion removes private data across devices and a failed cleanup 
   assert.equal(env.WARDROBE.objects.size,0);assert.equal((await b.store.currentPerson()),null);
   assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM wardrobe_records WHERE user_id=?').get(person.id).n,0);
 });
+
+test('D1-only private photos sync without R2, cross-account access is blocked and deletion clears chunks',async()=>{
+  const env={DB:database(),WARDROBE_STORAGE:'d1',WARDROBE_ENABLED:'true',APP_ORIGIN:origin},a=client(env),b=client(env),other=client(env);
+  const {person}=await a.store.register({username:'database_photos',password:'test-password-123'});
+  const large=new Uint8Array(1100000);large.set(new Uint8Array(await png.arrayBuffer()));large.fill(75,100);
+  const original=new Blob([large],{type:'image/png'});
+  await a.store.put('items',{...item('chunked-shirt',person.id),image:original,original:null});
+  await b.store.login({username:'database_photos',password:'test-password-123'});
+  const row=(await b.store.all('items'))[0];assert.equal(row.image.size,original.size);
+  assert.deepEqual(new Uint8Array(await row.image.arrayBuffer()),large);
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM wardrobe_photo_chunks').get().n,3);
+  await other.store.register({username:'other_database_user',password:'test-password-123'});
+  assert.equal((await other.transport('/api/wardrobe/items/chunked-shirt/photo/image')).status,404);
+  await a.store.remove('items','chunked-shirt');
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM wardrobe_photo_chunks').get().n,0);
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM wardrobe_photos').get().n,0);
+});

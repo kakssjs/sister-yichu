@@ -3,13 +3,15 @@ import { auth, currentUser, entitlement, accountSecurity } from '../../server/au
 import { configured, createOrder, getOrder, notify } from '../../server/alipay.mjs';
 import { generate, image, expirePending, publicGeneration } from '../../server/images.mjs';
 import {listWardrobe,getWardrobe,putWardrobe,deleteWardrobe,wardrobePhoto} from '../../server/wardrobe.mjs';
+import {wardrobeStorage} from '../../server/photo-storage.mjs';
 
 export async function onRequest({ request, env }) {
   const path = new URL(request.url).pathname.replace(/\/$/, ''), method = request.method;
   try {
     if (path === '/api/status' && method === 'GET') return json({
       accountsReady: !!env.DB, paymentsReady: !!env.DB && !!env.IMAGES && configured(env) && !!env.IMAGE_API_KEY,
-      wardrobeReady: !!env.DB && !!env.WARDROBE && env.WARDROBE_ENABLED === 'true',
+      wardrobeReady: !!env.DB && (!!env.WARDROBE || env.WARDROBE_STORAGE === 'd1') && env.WARDROBE_ENABLED === 'true',
+      wardrobeStorage: env.WARDROBE ? 'r2' : env.WARDROBE_STORAGE === 'd1' ? 'd1' : null,
       imagesReady: !!env.DB && !!env.IMAGES && !!env.IMAGE_API_KEY, sandbox: env.ALIPAY_SANDBOX === 'true', plans: PLANS
     });
     if (!env.DB) fail(503, '云端账号服务尚未开通，请稍后再试');
@@ -21,7 +23,8 @@ export async function onRequest({ request, env }) {
     if(security&&method==='POST')return await accountSecurity(request,env,await currentUser(request,env,true,security==='delete'),security);
     const wardrobe=path.match(/^\/api\/wardrobe\/(items|looks|profile)(?:\/([A-Za-z0-9_-]{1,80}))?(?:\/photo\/(image|original|face))?$/);
     if(wardrobe){
-      if(!env.WARDROBE||env.WARDROBE_ENABLED!=='true')fail(503,'衣橱云同步尚未开通，请稍后再试');
+      if((!env.WARDROBE&&env.WARDROBE_STORAGE!=='d1')||env.WARDROBE_ENABLED!=='true')fail(503,'衣橱云同步尚未开通，请稍后再试');
+      env={...env,WARDROBE:wardrobeStorage(env)};
       const user=await currentUser(request,env),[,kind,id,field]=wardrobe;
       if(field&&id&&method==='GET')return await wardrobePhoto(env,user,kind,id,field);
       if(!id&&method==='GET')return await listWardrobe(env,user,kind);
