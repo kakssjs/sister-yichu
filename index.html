@@ -381,7 +381,7 @@
                       <div class="face-tools">
                         <label class="button ghost small">选一张面部参考照片<input type="file" id="pfFace" class="visually-hidden" accept="image/*"></label>
                         <button type="button" class="button ghost small danger" id="pfFaceRemove" hidden>删除照片</button>
-                        <small>作为你自己的穿搭参考，显示在「看天穿衣」里；保存档案后，照片随账号私密保存。AI 试穿另行选择本人照片，并可参考这里已保存的身高、体重、身型等信息。</small>
+                        <small>保存面部照片、身高和体重后，AI 试穿可以直接使用，无需每次上传全身照。照片随账号私密保存；确认生成时才会发送给 AI 服务。</small>
                       </div>
                     </div>
                     <div class="form-grid">
@@ -498,13 +498,23 @@
         <div class="ai-workspace">
           <form id="tryonForm" class="cloud-form ai-upload">
             <h3>生成我的真人效果图</h3>
-            <label>1. 本人照片<input name="person" type="file" accept="image/jpeg,image/png,image/webp" required></label>
-            <small>建议上传面部清晰、无遮挡的成年本人正面全身照，人物面貌以这张照片为参考。支持 JPG、PNG、WebP，照片会在本机压缩后上传。</small>
+            <fieldset class="tryon-angles" id="tryonPersonSource">
+              <legend>1. 人物参考</legend>
+              <div class="tryon-angle-options tryon-source-options">
+                <label class="tryon-angle-choice"><input type="radio" name="personSource" value="profile" checked><span><b>使用个人档案</b><small>照片与身高体重保存一次</small></span></label>
+                <label class="tryon-angle-choice"><input type="radio" name="personSource" value="upload"><span><b>临时上传照片</b><small>仅用于本次试穿</small></span></label>
+              </div>
+            </fieldset>
+            <div id="tryonSavedPerson" class="tryon-saved-person">
+              <img id="tryonSavedFace" alt="当前账号已保存的面部参考照片" hidden>
+              <div><b>使用已保存的本人面部照片</b><p id="tryonSavedPersonStatus" class="fine-print" role="status">登录后读取个人档案，无需重复上传全身照。</p><a href="#profile" class="fine-print">保存或更新面部照片、身高体重 →</a></div>
+            </div>
+            <label id="tryonPersonUpload" hidden>本次本人照片<input name="person" type="file" accept="image/jpeg,image/png,image/webp" disabled><small>支持 JPG、PNG、WebP；仅供本次生成使用，不会自动替换档案照片。</small></label>
             <label>2. 衣服参考图（1–5 张）<input name="garments" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
             <button type="button" class="button ghost" id="useCurrentOutfit">使用「看天穿衣」的当前搭配</button>
             <p id="outfitSelection" class="fine-print">可从当前搭配取图，也可以手动上传衣服照片。</p>
             <div class="tryon-profile-card">
-              <label class="ai-consent"><input name="useProfile" type="checkbox" checked><span><b>参考我的个人档案</b><br>结合已保存的身高、体重、身型、肤色和发色，尽量呈现本人自然比例。</span></label>
+              <label class="ai-consent"><input name="useProfile" type="checkbox" checked><span><b>参考我的个人档案</b><br>结合已保存的身高、体重、身型、肤色和发色，尽量呈现本人自然比例。使用档案面部照片时会同时参考身高体重。</span></label>
               <p id="tryonProfileSummary" class="fine-print" role="status">登录后读取当前账号已保存的档案。</p>
               <a href="#profile" class="fine-print">完善个人档案 →</a>
             </div>
@@ -518,7 +528,7 @@
               <p class="fine-print">每次按所选角度生成 1 张全身图，人物面貌参考本人照片；背面图不展示正脸。</p>
             </fieldset>
             <label>穿搭说明<textarea name="outfit" rows="3" maxlength="1000" placeholder="例如：白色衬衫配直筒牛仔裤，保留衣服的颜色与版型"></textarea></label>
-            <label class="ai-consent"><input type="checkbox" name="consent" required><span>我已成年，使用的是本人或已获授权的照片；同意将本次照片、搭配描述及已勾选参考的个人档案信息发送给 <span id="imageServiceName">AI 图像服务</span>生成效果图。生成图私密保存 7 天，请及时下载。</span></label>
+            <label class="ai-consent"><input type="checkbox" name="consent" required><span>我已成年，使用的是本人或已获授权的照片；同意将本次选用的档案面部照片或临时照片、服装图、搭配描述及已勾选参考的个人档案信息发送给 <span id="imageServiceName">AI 图像服务</span>生成效果图。生成图私密保存 7 天，请及时下载。</span></label>
             <p class="fine-print">AI 效果仅供参考，不保证实际尺码与合身度。点击生成后消耗 1 次，会员有效期内不限次；每个账号同时生成 1 张。</p>
             <button type="submit" class="button primary" id="tryonGenerate">生成真人穿搭图</button>
             <p id="tryonStatus" class="form-status" aria-live="polite"></p>

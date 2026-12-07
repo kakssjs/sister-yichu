@@ -26,6 +26,10 @@
 .tryon-angles>p{margin:10px 0 0}
 .tryon-profile-card{padding:14px;border:1px solid #d4d7c8;border-radius:10px;background:#eef0e7}
 .tryon-profile-card p{margin:10px 0 6px}.tryon-profile-card>a{text-underline-offset:3px}
+.tryon-source-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tryon-saved-person{display:flex;gap:14px;align-items:center;padding:14px;border:1px solid #d4d7c8;border-radius:10px;background:#fffdf7}
+.tryon-saved-person img{width:72px;height:88px;object-fit:cover;border-radius:8px;flex-shrink:0}.tryon-saved-person>div{min-width:0}
+.tryon-saved-person b{font-size:13px}.tryon-saved-person p{margin:6px 0}.tryon-saved-person a{text-underline-offset:3px}
 .ai-preview{background:#e6e2d7;min-height:500px;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center}
 #tryonPlaceholder{max-width:280px;color:#64664f}
 #tryonPlaceholder>span{display:block;font-size:12px;letter-spacing:.22em;margin-bottom:30px}

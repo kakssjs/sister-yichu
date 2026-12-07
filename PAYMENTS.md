@@ -94,6 +94,8 @@ Production 和 Preview 必须使用不同的数据库、桶和支付宝配置。
 
 新版试穿页默认勾选档案参考，并在生成同意项中说明数据用途。请求显式提交 `useProfile=yes` 时，服务端按会话账号读取最新保存的档案，仅发送经过范围校验的身高、体重及允许的性别、身型、肤色、发色；不发送昵称、档案照片存储键或其他账号数据。旧请求未提交此字段、取消勾选或未填写档案时，继续只参考本人照片。档案不是人体测量，不据此推断三围或保证合身度。
 
+`personSource=profile` 模式使用当前账号已保存的面部照片，不必提交 `person` 文件；需同时提交 `useProfile=yes` 和生成同意，且已有有效身高体重。服务端校验私密照片归属、大小及格式，再预扣次数，缺少资料不扣次。默认界面使用此模式。`personSource=upload` 或旧请求未指定来源时，继续使用本次上传照片。档案面部照片可随账号跨设备使用；删除或更新后，下一次生成读取最新档案，不建立人脸识别模板。
+
 官方参考：[图像生成与编辑接口](https://help.aliyun.com/zh/model-studio/qwen-image-generation-and-editing-api-reference)、[密钥创建](https://help.aliyun.com/zh/model-studio/get-api-key)、[免费额度和用完即停](https://help.aliyun.com/zh/model-studio/new-free-quota)。示例支持 `qwen-image-2.1-turbo` 和 `qwen-image-2.1-pro`，切换时需分别核实免费额度和开关。
 
 ### 兼容原 Images Edit 服务

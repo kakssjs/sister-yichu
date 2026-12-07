@@ -4,7 +4,7 @@ import { configured, createOrder, getOrder, notify } from '../../server/alipay.m
 import { generate, image, expirePending, publicGeneration } from '../../server/images.mjs';
 import {listWardrobe,getWardrobe,putWardrobe,deleteWardrobe,wardrobePhoto} from '../../server/wardrobe.mjs';
 import {wardrobeStorage,imageStorageReady} from '../../server/photo-storage.mjs';
-import { savedTryonProfile } from '../../server/tryon-profile.mjs';
+import { savedTryonReference } from '../../server/tryon-profile.mjs';
 
 export async function onRequest({ request, env }) {
   const path = new URL(request.url).pathname.replace(/\/$/, ''), method = request.method;
@@ -28,7 +28,11 @@ export async function onRequest({ request, env }) {
       if((!env.WARDROBE&&env.WARDROBE_STORAGE!=='d1')||env.WARDROBE_ENABLED!=='true')fail(503,'衣橱云同步尚未开通，请稍后再试');
       env={...env,WARDROBE:wardrobeStorage(env)};
       const user=await currentUser(request,env),[,kind,id,field]=wardrobe;
-      if(field&&id&&method==='GET')return await wardrobePhoto(env,user,kind,id,field);
+      if(field&&id&&method==='GET'){
+        const expected=new URL(request.url).searchParams.get('account');
+        if(expected&&expected!==user.id)fail(409,'账号已切换，请刷新后重试');
+        return await wardrobePhoto(env,user,kind,id,field);
+      }
       if(!id&&method==='GET')return await listWardrobe(env,user,kind);
       if(id&&method==='GET')return await getWardrobe(env,user,kind,id);
       if(id&&!field&&method==='PUT')return await putWardrobe(request,env,user,kind,id);
@@ -42,7 +46,8 @@ export async function onRequest({ request, env }) {
       user = await first(env.DB, 'SELECT * FROM users WHERE id=?', user.id);
       const orders = await statement(env.DB, 'SELECT id,plan,amount_fen AS amountFen,status,created_at AS createdAt FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 15', user.id).all();
       const generations = await statement(env.DB, 'SELECT * FROM generations WHERE user_id=? ORDER BY created_at DESC LIMIT 12', user.id).all();
-      return json({ user: entitlement(user), orders: orders.results, generations: generations.results.map(publicGeneration), tryonProfile: await savedTryonProfile(env, user.id) });
+      const reference = await savedTryonReference(env, user.id);
+      return json({ user: entitlement(user), orders: orders.results, generations: generations.results.map(publicGeneration), tryonProfile: reference.profile, tryonFaceAvailable: !!reference.faceKey, tryonFaceRevision: reference.revision });
     }
     if (path === '/api/orders' && method === 'POST') return await createOrder(request, env, await currentUser(request, env));
     const orderId = path.match(/^\/api\/orders\/(WF[a-f0-9]{32})$/)?.[1];

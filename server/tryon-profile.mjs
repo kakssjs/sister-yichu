@@ -16,15 +16,19 @@ export function normalizeTryonProfile(raw) {
   for (const [key, values] of Object.entries(choices)) if (values.includes(raw[key])) result[key] = raw[key];
   return result;
 }
-export async function savedTryonProfile(env, userId) {
-  if (env.WARDROBE_ENABLED !== 'true') return {};
-  const row = await first(env.DB, "SELECT value FROM wardrobe_records WHERE user_id=? AND kind='profile' AND id='me' AND deleted=0", userId);
-  if (!row) return {};
+export async function savedTryonReference(env, userId) {
+  const empty = { profile: {}, faceKey: null, revision: 0 };
+  if (env.WARDROBE_ENABLED !== 'true') return empty;
+  const row = await first(env.DB, "SELECT value,revision FROM wardrobe_records WHERE user_id=? AND kind='profile' AND id='me' AND deleted=0", userId);
+  if (!row) return empty;
   let value;
   try { value = JSON.parse(row.value); }
   catch { fail(503, '个人档案读取失败，请刷新后重试，或暂时关闭档案参考'); }
-  return normalizeTryonProfile(value?.profile);
+  const key = value?._blobs?.face;
+  const faceKey = typeof key === 'string' && key.startsWith('wardrobe/' + userId + '/') && key.endsWith('/face') ? key : null;
+  return { profile: normalizeTryonProfile(value?.profile), faceKey, revision: row.revision };
 }
+export async function savedTryonProfile(env, userId) { return (await savedTryonReference(env, userId)).profile; }
 export function tryonProfilePrompt(profile) {
   if (!Object.keys(profile).length) return '';
   const fields = [];
