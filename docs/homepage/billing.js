@@ -226,6 +226,7 @@
   (async function () {
     try {
       service = await api('/api/status');
+      if ($('imageServiceName')) $('imageServiceName').textContent = service.imageProvider === 'bailian' ? '阿里云百炼 AI 图像服务' : 'AI 图像服务';
       message('cloudService', !service.accountsReady ? '云端 AI 服务尚未开通，暂不接受购买。' : !service.imagesReady ? 'AI 图像服务正在配置，暂不接受购买。' : !service.paymentsReady ? 'AI 试穿可体验，支付宝收款尚未开通，暂不接受购买。' : service.sandbox ? '当前为支付宝沙箱测试环境，不是真实收款。' : '新账号免费体验 3 次 · 仅支持支付宝 · 生成失败退回次数');
       await refresh(); restorePending();
     } catch (e) { message('cloudService', e.message); }

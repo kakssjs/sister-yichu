@@ -2,22 +2,21 @@
   "name": "weave-fit-web",
   "pages_build_output_dir": "./docs",
   "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [{
     "binding": "DB",
     "database_name": "weave-fit-billing",
     "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
     "migrations_dir": "migrations"
   }],
-  "r2_buckets": [
-    { "binding": "IMAGES", "bucket_name": "weave-fit-private-images" },
-    { "binding": "WARDROBE", "bucket_name": "weave-fit-wardrobe" }
-  ],
+  "r2_buckets": [],
   "vars": {
     "APP_ORIGIN": "https://weave-fit-web.pages.dev",
     "WARDROBE_ENABLED": "false",
     "WARDROBE_STORAGE": "d1",
-    "IMAGE_API_URL": "https://api.openai.com/v1/images/edits",
-    "IMAGE_MODEL": "gpt-image-2",
+    "IMAGE_STORAGE": "d1",
+    "IMAGE_PROVIDER": "bailian",
+    "IMAGE_MODEL": "qwen-image-2.1-turbo",
     "ALIPAY_APP_ID": "",
     "ALIPAY_SELLER_ID": ""
   }

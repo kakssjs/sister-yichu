@@ -8,13 +8,13 @@
 
 ## 真人 AI 试穿与支付宝收费
 
-网页版新增云端 AI 效果图与支付宝购买入口：新云端账号免费 3 次；按次 0.5 元、月卡 10 元、季卡 25 元、年卡 88.88 元，会员有效期内不限次且不自动续费。需配置 Cloudflare Pages Functions + D1 + 私有 R2、图像 API 和支付宝商家应用后才能收款。AI 与衣橱使用同一个云端账号；试穿会经用户同意发送本次所选照片，生成图与衣橱照片分开保存。
+网页版新增云端 AI 效果图与支付宝购买入口：新云端账号免费 3 次；按次 0.5 元、月卡 10 元、季卡 25 元、年卡 88.88 元，会员有效期内不限次且不自动续费。图像服务支持阿里云百炼 `qwen-image-2.1-turbo`，使用本人照片与 1–5 件服装生成效果图。Cloudflare Pages Functions + D1 即可保存账号和私密图片，私有 R2 可选；收款还需支付宝商家应用。AI 与衣橱使用同一个云端账号，试穿会经用户同意发送本次所选照片。
 
 **开通支付宝、配置部署及验收方法见 [PAYMENTS.md](PAYMENTS.md)。** 下文关于完全本机和静态托管的说明适用于原有衣橱功能，不适用于新增的云端 AI 与支付模块。
 
 整理自己的衣橱，按季节、温度和场合寻找搭配灵感。支持上装、下装、鞋子三行独立滑动，自己组合并收藏。
 
-> **English summary** — Weave Fit includes a browser app with account-based cloud wardrobes, private photos, profiles, favorites and Alipay billing. Recognition still runs on the device. Cloud persistence requires Cloudflare D1, a private R2 bucket and the deployment switch described in CLOUD_SYNC.md; old device-only data is preserved and can be explicitly imported. The separate full App runs locally with Node.js 24 and SQLite.
+> **English summary** — Weave Fit includes a browser app with account-based cloud wardrobes, private photos, profiles, favorites and Alipay billing. Recognition still runs on the device. Cloud persistence uses Cloudflare D1 with optional private R2 storage. AI try-on supports Alibaba Cloud Bailian. Old device-only data is preserved and can be explicitly imported. The separate full App runs locally with Node.js 24 and SQLite.
 
 仓库根目录的 [index.html](index.html) 是打开就能用的 App 风格网页版，手机和电脑都能用。手机底部有「今日、衣橱、灵感、AI 试穿、我的」五个入口，电脑使用侧栏，并提供独立搭配工作台。原有 5 张首页人物照保留为手动轮播，4 张风格照片保留为灵感卡片；每张风格图都能直接进入搭配。旧衣橱保留原样，云同步开通后可主动导入账号。
 
@@ -41,7 +41,7 @@
 | 收藏与海报 | 收藏整套搭配，导出含私有照片的参考图 | 否 |
 | 备份与迁移 | 个人档案导出完整 JSON 备份（含照片），导入到新电脑的空账号 | 否 |
 | 文字 AI 搭配 | 兼容 OpenAI 格式的对话接口，输出仍受本地温度规则约束 | 是，`LLM_*` |
-| 本人全身穿搭图 | Images Edit 接口（默认 `gpt-image-2`）或本机 FASHN VTON | 是，`IMAGE_*` / `FASHN_*` |
+| 本人全身穿搭图 | 网页版支持百炼 `qwen-image-2.1-turbo`；另支持 Images Edit 接口或独立版 FASHN VTON | 是，`IMAGE_*` / `FASHN_*` |
 | 淘宝补购 | 缺少的单品可打开淘宝搜索；配置淘宝联盟应用后展示真实商品卡。每个入口都能复制链接、加入选购清单并一键复制全部，粘贴到浏览器或淘宝 App 选购 | 可选，`TAOBAO_*` |
 
 ## 项目结构

@@ -78,6 +78,7 @@ export async function accountSecurity(request,env,user,action){
     ]);
     if(!changed[0].meta.changes)fail(409,'账号状态已变化，请重新登录');
     await databasePhotos(env.DB).deletePrefix('wardrobe/'+user.id+'/');
+    await databasePhotos(env.DB).deletePrefix('results/'+user.id+'/');
     for(const [bucket,prefix] of [[env.WARDROBE,'wardrobe/'+user.id+'/'],[env.IMAGES,'results/'+user.id+'/']]){
       if(!bucket)continue;let cursor;
       do{const page=await bucket.list({prefix,cursor});await Promise.all(page.objects.map(x=>bucket.delete(x.key)));cursor=page.truncated?page.cursor:undefined;}while(cursor);

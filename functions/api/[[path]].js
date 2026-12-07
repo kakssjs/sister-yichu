@@ -3,16 +3,17 @@ import { auth, currentUser, entitlement, accountSecurity } from '../../server/au
 import { configured, createOrder, getOrder, notify } from '../../server/alipay.mjs';
 import { generate, image, expirePending, publicGeneration } from '../../server/images.mjs';
 import {listWardrobe,getWardrobe,putWardrobe,deleteWardrobe,wardrobePhoto} from '../../server/wardrobe.mjs';
-import {wardrobeStorage} from '../../server/photo-storage.mjs';
+import {wardrobeStorage,imageStorageReady} from '../../server/photo-storage.mjs';
 
 export async function onRequest({ request, env }) {
   const path = new URL(request.url).pathname.replace(/\/$/, ''), method = request.method;
   try {
     if (path === '/api/status' && method === 'GET') return json({
-      accountsReady: !!env.DB, paymentsReady: !!env.DB && !!env.IMAGES && configured(env) && !!env.IMAGE_API_KEY,
+      accountsReady: !!env.DB, paymentsReady: !!env.DB && imageStorageReady(env) && configured(env) && !!env.IMAGE_API_KEY,
       wardrobeReady: !!env.DB && (!!env.WARDROBE || env.WARDROBE_STORAGE === 'd1') && env.WARDROBE_ENABLED === 'true',
       wardrobeStorage: env.WARDROBE ? 'r2' : env.WARDROBE_STORAGE === 'd1' ? 'd1' : null,
-      imagesReady: !!env.DB && !!env.IMAGES && !!env.IMAGE_API_KEY, sandbox: env.ALIPAY_SANDBOX === 'true', plans: PLANS
+      imageProvider: env.IMAGE_PROVIDER === 'bailian' ? 'bailian' : 'openai',
+      imagesReady: !!env.DB && imageStorageReady(env) && !!env.IMAGE_API_KEY, sandbox: env.ALIPAY_SANDBOX === 'true', plans: PLANS
     });
     if (!env.DB) fail(503, '云端账号服务尚未开通，请稍后再试');
     if (path === '/api/alipay/notify' && method === 'POST') return await notify(request, env);

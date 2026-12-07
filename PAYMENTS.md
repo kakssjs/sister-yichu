@@ -29,7 +29,7 @@
 
 ## 2. Cloudflare 配置
 
-现有网站继续使用 Cloudflare Pages，新增 Pages Functions、D1 数据库与私有 R2 桶。Cloudflare 官方文档：[Functions](https://developers.cloudflare.com/pages/functions/get-started/)、[资源绑定](https://developers.cloudflare.com/pages/functions/bindings/)。
+现有网站继续使用 Cloudflare Pages，新增 Pages Functions 和 D1 数据库。衣橱和生成图片均可私密分块存入 D1，无需开通 R2；也可选择独立私有 R2 桶。Cloudflare 官方文档：[Functions](https://developers.cloudflare.com/pages/functions/get-started/)、[资源绑定](https://developers.cloudflare.com/pages/functions/bindings/)。
 
 在本仓库根目录使用 Node.js 24+ 和 pnpm：
 
@@ -37,7 +37,6 @@
 pnpm install --frozen-lockfile
 pnpm exec wrangler login
 pnpm exec wrangler d1 create weave-fit-billing
-pnpm exec wrangler r2 bucket create weave-fit-private-images
 ```
 
 复制 `wrangler.jsonc.example` 为 `wrangler.jsonc`，填写新建 D1 返回的 `database_id`、你的 App ID 与 seller ID。配置文件已排除提交，防止你误提交配置；示例没有真实凭证。然后执行：
@@ -56,23 +55,24 @@ pnpm build
 | 构建命令 | `pnpm build`（或 `node scripts/build-pages.cjs`） |
 | 输出目录 | `docs` |
 | D1 绑定 | `DB` → `weave-fit-billing` |
-| R2 绑定 | `IMAGES` → `weave-fit-private-images` |
+| 环境变量 | `IMAGE_STORAGE=d1`（或另行绑定私有 R2 `IMAGES`） |
 | 环境变量 | `APP_ORIGIN=https://weave-fit-web.pages.dev` |
 | 环境变量 | `ALIPAY_APP_ID=你的支付宝AppID` |
 | 环境变量 | `ALIPAY_SELLER_ID=你的支付宝商家UID` |
-| 环境变量 | `IMAGE_API_URL=支持 Images Edit 的 HTTPS 接口` |
-| 环境变量 | `IMAGE_MODEL=图像服务支持的模型名` |
+| 环境变量 | `IMAGE_PROVIDER=bailian` |
+| 环境变量 | `IMAGE_MODEL=qwen-image-2.1-turbo` |
+| 可选环境变量 | `BAILIAN_WORKSPACE_ID=北京地域业务空间ID`，不填使用仍受支持的旧域名 |
 | Secret | `ALIPAY_PRIVATE_KEY=PKCS#8格式的应用私钥PEM` |
 | Secret | `ALIPAY_PUBLIC_KEY=支付宝公钥PEM` |
 | Secret | `IMAGE_API_KEY=图像接口密钥` |
 
 PEM 可以使用真实换行，也支持 `\n`。私钥必须以 `BEGIN PRIVATE KEY` 开头，不能直接使用 `BEGIN RSA PRIVATE KEY` 的 PKCS#1 格式。转换可用 `openssl pkcs8 -topk8 -nocrypt -in app-private-rsa.pem -out app-private-pkcs8.pem`，只在自己的电脑处理。
 
-**保持 R2 私有，不启用 r2.dev 公开访问或公开自定义域名。**为桶中 `results/` 前缀添加 7 天自动删除生命周期规则；接口也会在 7 天后拒绝访问，但实际存储删除依赖此规则。生成图只能通过登录后的 `/api/images/:id` 读取，其他账号无法访问。
+生成图只能通过登录后的 `/api/images/:id` 读取，其他账号无法访问，接口在 7 天后拒绝访问。D1 方案在后续生成成功时清理过期图的元数据和分块，暂无定时清理任务；衣橱原图不会随生成图过期删除。注销账号会清除该账号的私密图片。选择 R2 时，**保持桶私有，不启用 r2.dev 公开访问或公开自定义域名**，并为 `results/` 前缀添加 7 天删除生命周期规则。
 
 Pages 配置有两种方式：CLI 部署使用本地 `wrangler.jsonc`；Git 自动部署时，你可以把填好 D1/R2 非敏感绑定的配置提交到仓库（先移除相应忽略规则），或者直接在 Pages 控制台配置绑定及变量。不要把真实密钥放入配置文件。控制台设置好后重新部署。直接在控制台拖拽 `docs` 静态目录不会编译仓库根目录的 Functions；需要 Git 构建或 Wrangler CLI。
 
-已有 Pages Git 集成可在正常发布变更后触发构建；手动部署命令如下（本次没有执行线上发布）：
+已有 Pages Git 集成可在推送生产分支后触发构建；手动部署命令如下：
 
 ```sh
 pnpm exec wrangler pages deploy docs --project-name weave-fit-web
@@ -84,9 +84,21 @@ Production 和 Preview 必须使用不同的数据库、桶和支付宝配置。
 
 ## 3. 图像服务与成本
 
-复用现有独立版的 Images Edit 协议：HTTPS POST multipart，包含 `model`、`n=1`、`size=1024x1536`、`prompt`、多个 `image[]`；服务必须返回 `data[0].b64_json`。不接受外部图片 URL 代替结果。模型名和权限以你接入服务商为准，示例默认沿用原项目的 `gpt-image-2`，不表示该模型已为你的账户开通。
+### 阿里云百炼（网页版默认配置）
 
-输入是本人照片和 1–5 张服装参考图，上传前在浏览器压缩，服务器限制总请求 12 MB、单图 4 MB；图像 API 超时 180 秒。输入照片不写入 D1/R2 或日志，服务商可能自行保留输入，请在上线隐私政策中说明实际服务商及数据处理规则。输出图存入私有 R2，生成记录存在 D1。不得把 API Key 放在浏览器。
+1. 在[北京地域 API Key 页面](https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key)创建并保存密钥，放入 Cloudflare Production 的 `IMAGE_API_KEY` Secret，不能填入公开 JS 或提交到 GitHub。
+2. 在[免费额度页面](https://bailian.console.aliyun.com/cn-beijing/costing-balance/free-quota)查询 `qwen-image-2.1-turbo` 的实际剩余额度，测试阶段开启该模型的「免费额度用完即停」。额度耗尽时网站生成失败并退回用户次数，不会自动切换到付费模型。密钥本身不附带独立额度，额度归属百炼账号和模型。
+3. 设置 `IMAGE_PROVIDER=bailian`、`IMAGE_MODEL=qwen-image-2.1-turbo`、`IMAGE_STORAGE=d1`。无需修改前端上传方式。
+
+服务端使用百炼 DashScope 同步多模态协议，第一张为本人照片，随后是 1–5 件服装图，设置 `n=1`、`size=1024*1536`、`response_format=b64_json`。北京旧域名 `dashscope.aliyuncs.com` 仍可用；也支持配置业务空间 ID 使用专属北京域名。只接受 Base64 图片结果，不跟随上游图片 URL。
+
+官方参考：[图像生成与编辑接口](https://help.aliyun.com/zh/model-studio/qwen-image-generation-and-editing-api-reference)、[密钥创建](https://help.aliyun.com/zh/model-studio/get-api-key)、[免费额度和用完即停](https://help.aliyun.com/zh/model-studio/new-free-quota)。示例支持 `qwen-image-2.1-turbo` 和 `qwen-image-2.1-pro`，切换时需分别核实免费额度和开关。
+
+### 兼容原 Images Edit 服务
+
+设置 `IMAGE_PROVIDER=openai`（或不填），配置 `IMAGE_API_URL` 和对应 `IMAGE_MODEL`。接口使用 HTTPS POST multipart，包含 `model`、`n=1`、`size=1024x1536`、`prompt`、多个 `image[]`，服务必须返回 `data[0].b64_json`。原默认模型名沿用项目的 `gpt-image-2`，不表示该模型已为你的账户开通。
+
+输入是本人照片和 1–5 张服装参考图，上传前在浏览器压缩，服务器限制总请求 12 MB、单图 4 MB；图像 API 超时 180 秒。输入照片不写入 D1/R2 或日志，服务商的数据处理政策适用；页面同意项标明百炼服务商。输出图私密存入 D1（单张最多 6 MB）或私有 R2，生成记录存在 D1。运行环境使用 2026-12-01 的 Cloudflare 兼容日期，支持 `node:buffer` 的原生 Base64 编解码。不得把 API Key 放在浏览器。
 
 按次 0.5 元和会员不限次是本次实现的产品定价，**不代表图像服务成本低于该金额**。请先查实际图像 API 账单，并在正式接受付款前确认能承担订阅使用量；当前只限制单账号并发与短期请求频率，没有擅自增加会员次数上限。免费次数按服务端云端账号记录，并限制同一 IP 注册频率；没有手机号实名认证，因此不能保证阻止同一人使用不同 IP 注册多个账号。
 

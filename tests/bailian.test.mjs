@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { database, user } from './helpers.mjs';
+import { now, first, run, passwordHash } from '../server/common.mjs';
+import { generate, image } from '../server/images.mjs';
+import { databasePhotos, expireDatabaseResults, imageStorage } from '../server/photo-storage.mjs';
+import { providerEndpoint } from '../server/image-provider.mjs';
+import { accountSecurity } from '../server/auth.mjs';
+import { onRequest } from '../functions/api/[[path]].js';
+
+const origin = 'https://weave-fit-web.pages.dev';
+const png = new Uint8Array(640 * 1024); png.set([137,80,78,71,13,10,26,10]); png[600000] = 123;
+const result = () => Response.json({ output: { choices: [{ message: { content: [{ image: 'data:image/png;base64,' + Buffer.from(png).toString('base64') }] } }] } });
+function formRequest(key = crypto.randomUUID(), count = 1) {
+  const form = new FormData(), blob = new Blob([png.slice(0, 48)], { type: 'image/png' });
+  form.set('person', blob, 'person.png');
+  for (let i = 0; i < count; i++) form.append('garment', blob, 'garment-' + i + '.png');
+  form.set('consent', 'yes'); form.set('outfit', '白衬衫与外套');
+  return new Request(origin + '/api/generate', { method: 'POST', headers: { 'Idempotency-Key': key }, body: form });
+}
+const environment = () => ({ DB: database(), IMAGE_PROVIDER: 'bailian', IMAGE_API_KEY: 'synthetic-bailian-secret', IMAGE_STORAGE: 'd1', IMAGE_MODEL: 'qwen-image-2.1-turbo' });
+
+test('Bailian sends the person first and all five garments, stores chunked private output, and deduplicates retries', async () => {
+  const env = environment(), owner = user(env.DB); let calls = 0;
+  const fetcher = async (url, options) => {
+    calls++;
+    assert.equal(new URL(url).hostname, 'dashscope.aliyuncs.com');
+    assert.equal(options.headers.Authorization, 'Bearer synthetic-bailian-secret');
+    assert.equal(options.headers['Content-Type'], 'application/json');
+    const body = JSON.parse(options.body), content = body.input.messages[0].content;
+    assert.equal(body.model, 'qwen-image-2.1-turbo'); assert.equal(content.length, 7);
+    assert.match(content[0].image, /^data:image\/png;base64,/); assert.ok(content[6].text.includes('第一张'));
+    assert.deepEqual(body.parameters, { n: 1, size: '1024*1536', response_format: 'b64_json', prompt_extend: true, watermark: false });
+    return result();
+  };
+  const key = crypto.randomUUID(), data = await (await generate(formRequest(key, 5), env, owner, fetcher)).json();
+  assert.equal(data.generation.status, 'succeeded');
+  assert.equal((await first(env.DB, 'SELECT * FROM users')).free_used, 1);
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM wardrobe_photos').get().n, 1, 'input photos are never stored');
+  const output = await image(env, owner, data.generation.id);
+  assert.equal(output.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(new Uint8Array(await output.arrayBuffer()), png);
+  await assert.rejects(image(env, { id: 'other' }, data.generation.id), { status: 404 });
+  await generate(formRequest(key), env, owner, fetcher); assert.equal(calls, 1);
+  assert.equal((await first(env.DB, 'SELECT * FROM users')).free_used, 1);
+  const status = await (await onRequest({ env, request: new Request(origin + '/api/status') })).json();
+  assert.equal(status.imagesReady, true); assert.equal(status.paymentsReady, false);
+});
+
+test('exhausted provider quota and invalid results refund attempts without exposing secrets or fetching provider URLs', async () => {
+  const env = environment(), owner = user(env.DB);
+  await assert.rejects(generate(formRequest(), env, owner, async () => Response.json({ code: 'AllocationQuota.FreeTierOnly', message: env.IMAGE_API_KEY }, { status: 403 })), error => error.status === 502 && error.message.includes('免费额度') && !error.message.includes(env.IMAGE_API_KEY));
+  await assert.rejects(generate(formRequest(), env, owner, async () => Response.json({ output: { choices: [{ message: { content: [{ image: 'https://untrusted.invalid/secret' }] } }] } })), { status: 502 });
+  assert.equal((await first(env.DB, 'SELECT * FROM users')).free_used, 0);
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM wardrobe_photos').get().n, 0);
+});
+
+test('seven-day cleanup removes generated result chunks while preserving wardrobe photos and current results', async () => {
+  const db = database(), storage = databasePhotos(db);
+  for (const key of ['results/owner/expired', 'results/owner/current', 'wardrobe/owner/shirt']) await storage.put(key, png);
+  await run(db, "UPDATE wardrobe_photos SET created_at=? WHERE object_key IN ('results/owner/expired','wardrobe/owner/shirt')", now() - 8 * 86400);
+  await expireDatabaseResults(db);
+  assert.equal(await storage.get('results/owner/expired'), null);
+  assert.ok(await storage.get('results/owner/current')); assert.ok(await storage.get('wardrobe/owner/shirt'));
+  assert.equal(db.sqlite.prepare("SELECT count(*) AS n FROM wardrobe_photo_chunks WHERE object_key='results/owner/expired'").get().n, 0);
+  await assert.rejects(image({ DB: db, IMAGE_STORAGE: 'd1' }, { id: 'owner' }, crypto.randomUUID()), { status: 404 });
+});
+
+test('account deletion clears D1 generation photos and all chunks', async () => {
+  const env = environment(), owner = user(env.DB), password = 'test-password-123';
+  owner.password_hash = await passwordHash(password, owner.salt);
+  await run(env.DB, 'UPDATE users SET password_hash=? WHERE id=?', owner.password_hash, owner.id);
+  await databasePhotos(env.DB).put('results/' + owner.id + '/private-image', png);
+  await databasePhotos(env.DB).put('results/someone-else/private-image', png);
+  const request = new Request(origin + '/api/account/delete', { method: 'POST', body: JSON.stringify({ password, confirm: owner.username }) });
+  assert.equal((await accountSecurity(request, env, owner, 'delete')).status, 200);
+  assert.equal(await databasePhotos(env.DB).get('results/' + owner.id + '/private-image'), null);
+  assert.ok(await databasePhotos(env.DB).get('results/someone-else/private-image'));
+});
+
+test('workspace endpoint is constrained to Beijing and future R2 can read existing D1 results', async () => {
+  assert.equal(new URL(providerEndpoint({ IMAGE_PROVIDER: 'bailian', BAILIAN_WORKSPACE_ID: 'workspace-123' })).hostname, 'workspace-123.cn-beijing.maas.aliyuncs.com');
+  assert.throws(() => providerEndpoint({ IMAGE_PROVIDER: 'bailian', BAILIAN_WORKSPACE_ID: 'evil.invalid/' }), { status: 503 });
+  assert.throws(() => providerEndpoint({ IMAGE_PROVIDER: 'bailian', IMAGE_MODEL: 'qwen-image-3.0' }), { status: 503 });
+  const db = database(); await databasePhotos(db).put('results/old', png);
+  const storage = imageStorage({ DB: db, IMAGES: { async get() { return null; }, async delete() {} } });
+  assert.deepEqual((await storage.get('results/old')).body, png); await storage.delete('results/old');
+  assert.equal(await databasePhotos(db).get('results/old'), null);
+});

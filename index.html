@@ -504,7 +504,7 @@
             <button type="button" class="button ghost" id="useCurrentOutfit">使用「看天穿衣」的当前搭配</button>
             <p id="outfitSelection" class="fine-print">可从当前搭配取图，也可以手动上传衣服照片。</p>
             <label>穿搭说明<textarea name="outfit" rows="3" maxlength="1000" placeholder="例如：白色衬衫配直筒牛仔裤，保留衣服的颜色与版型"></textarea></label>
-            <label class="ai-consent"><input type="checkbox" name="consent" required><span>我已成年，使用的是本人或已获授权的照片；同意将本次照片和搭配描述发送给 AI 图像服务生成效果图。生成图私密保存 7 天，请及时下载。</span></label>
+            <label class="ai-consent"><input type="checkbox" name="consent" required><span>我已成年，使用的是本人或已获授权的照片；同意将本次照片和搭配描述发送给 <span id="imageServiceName">AI 图像服务</span>生成效果图。生成图私密保存 7 天，请及时下载。</span></label>
             <p class="fine-print">AI 效果仅供参考，不保证实际尺码与合身度。点击生成后消耗 1 次，会员有效期内不限次；每个账号同时生成 1 张。</p>
             <button type="submit" class="button primary" id="tryonGenerate">生成真人穿搭图</button>
             <p id="tryonStatus" class="form-status" aria-live="polite"></p>
@@ -533,7 +533,7 @@
         <div class="reveal">
           <div class="section-head">
             <p class="index-cell">隐私 · PRIVACY</p>
-            <h2 id="privacyTitle">你的衣橱，只放在你自己的设备上。</h2>
+            <h2 id="privacyTitle">你的衣橱，跟随你的账号。</h2>
             <p>云同步开通后，保存的衣物照片、收藏和个人档案会归属于云端账号，仅本人登录后可读取。旧设备数据不会自动上传；可主动导入。AI 试穿另需单次同意，生成图私密保存 7 天。</p>
           </div>
           <ul class="privacy-points">

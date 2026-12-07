@@ -1,8 +1,9 @@
 import {first,statement,now} from './common.mjs';
+import { Buffer } from 'node:buffer';
 
 // D1 stores private photos in bounded chunks below its per-row limit. No public URLs.
 const CHUNK=512*1024;
-function encode(bytes){let text='';for(let i=0;i<bytes.length;i+=16384)text+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(text);}
+function encode(bytes){return Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength).toString('base64');}
 export function databasePhotos(db){
   return {
     async put(key,value,options={}){
@@ -15,7 +16,7 @@ export function databasePhotos(db){
       const meta=await first(db,'SELECT * FROM wardrobe_photos WHERE object_key=?',key);if(!meta)return null;
       const rows=await statement(db,'SELECT data FROM wardrobe_photo_chunks WHERE object_key=? ORDER BY part',key).all();
       const bytes=new Uint8Array(meta.byte_length);let offset=0;
-      for(const row of rows.results){const text=atob(row.data);for(let i=0;i<text.length;i++)bytes[offset++]=text.charCodeAt(i);}
+      for(const row of rows.results){const part=Buffer.from(row.data,'base64');bytes.set(part,offset);offset+=part.length;}
       if(offset!==meta.byte_length)throw Error('Incomplete private photo');
       return {body:bytes,httpMetadata:{contentType:meta.content_type}};
     },
@@ -34,4 +35,22 @@ export function wardrobeStorage(env){
     async get(key){return (r2?await r2.get(key):null)||database.get(key);},
     async delete(key){await Promise.all([database.delete(key),...(r2?[r2.delete(key)]:[])]);}
   };
+}
+
+export const imageStorageReady = env => !!env.IMAGES || (!!env.DB && env.IMAGE_STORAGE === 'd1');
+export function imageStorage(env) {
+  const database = env.DB ? databasePhotos(env.DB) : null, r2 = env.IMAGES;
+  return {
+    put: (...args) => (r2 || database).put(...args),
+    async get(key) { return (r2 ? await r2.get(key) : null) || (database ? database.get(key) : null); },
+    async delete(key) { await Promise.all([...(database ? [database.delete(key)] : []), ...(r2 ? [r2.delete(key)] : [])]); }
+  };
+}
+export async function expireDatabaseResults(db) {
+  const cutoff = now() - 7 * 86400;
+  // Only generated results expire. Wardrobe photos remain until the owner deletes them.
+  await db.batch([
+    statement(db, "DELETE FROM wardrobe_photo_chunks WHERE object_key IN (SELECT object_key FROM wardrobe_photos WHERE object_key>='results/' AND object_key<'results0' AND created_at<=?)", cutoff),
+    statement(db, "DELETE FROM wardrobe_photos WHERE object_key>='results/' AND object_key<'results0' AND created_at<=?", cutoff)
+  ]);
 }

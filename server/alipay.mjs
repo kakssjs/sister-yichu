@@ -1,4 +1,5 @@
 import { PLANS, now, fail, first, run, bodyJSON, json, rate, originFor, limitedBody } from './common.mjs';
+import { imageStorageReady } from './photo-storage.mjs';
 const encoder = new TextEncoder();
 const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 export function configured(env) {
@@ -94,7 +95,7 @@ export async function notify(request, env) {
 const publicOrder = o => ({ id: o.id, plan: o.plan, amountFen: o.amount_fen, status: o.status, createdAt: o.created_at });
 export async function createOrder(request, env, user) {
   if (!configured(env)) fail(503, '支付宝收款尚未开通，请稍后再购买');
-  if (!env.IMAGE_API_KEY || !env.IMAGES) fail(503, 'AI 效果图服务尚未开通，暂不接受购买');
+  if (!env.IMAGE_API_KEY || !imageStorageReady(env)) fail(503, 'AI 效果图服务尚未开通，暂不接受购买');
   await rate(env.DB, 'orders:' + user.id, 10, 600);
   const { plan: planId, device } = await bodyJSON(request), plan = PLANS[planId];
   if (!plan || !Object.hasOwn(PLANS, planId)) fail(400, '请选择有效套餐');
