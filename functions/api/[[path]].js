@@ -1,20 +1,35 @@
 import { PLANS, fail, first, statement, json, mutationOrigin } from '../../server/common.mjs';
-import { auth, currentUser, entitlement } from '../../server/auth.mjs';
+import { auth, currentUser, entitlement, accountSecurity } from '../../server/auth.mjs';
 import { configured, createOrder, getOrder, notify } from '../../server/alipay.mjs';
 import { generate, image, expirePending, publicGeneration } from '../../server/images.mjs';
+import {listWardrobe,getWardrobe,putWardrobe,deleteWardrobe,wardrobePhoto} from '../../server/wardrobe.mjs';
 
 export async function onRequest({ request, env }) {
   const path = new URL(request.url).pathname.replace(/\/$/, ''), method = request.method;
   try {
     if (path === '/api/status' && method === 'GET') return json({
       accountsReady: !!env.DB, paymentsReady: !!env.DB && !!env.IMAGES && configured(env) && !!env.IMAGE_API_KEY,
+      wardrobeReady: !!env.DB && !!env.WARDROBE && env.WARDROBE_ENABLED === 'true',
       imagesReady: !!env.DB && !!env.IMAGES && !!env.IMAGE_API_KEY, sandbox: env.ALIPAY_SANDBOX === 'true', plans: PLANS
     });
-    if (!env.DB) fail(503, '云端 AI 服务尚未开通，请稍后再试');
+    if (!env.DB) fail(503, '云端账号服务尚未开通，请稍后再试');
     if (path === '/api/alipay/notify' && method === 'POST') return await notify(request, env);
     if (method !== 'GET') mutationOrigin(request, env);
     const action = path.match(/^\/api\/auth\/(register|login|logout|recover)$/)?.[1];
     if (action && method === 'POST') return await auth(request, env, action);
+    const security=path.match(/^\/api\/account\/(password|recovery|delete)$/)?.[1];
+    if(security&&method==='POST')return await accountSecurity(request,env,await currentUser(request,env,true,security==='delete'),security);
+    const wardrobe=path.match(/^\/api\/wardrobe\/(items|looks|profile)(?:\/([A-Za-z0-9_-]{1,80}))?(?:\/photo\/(image|original|face))?$/);
+    if(wardrobe){
+      if(!env.WARDROBE||env.WARDROBE_ENABLED!=='true')fail(503,'衣橱云同步尚未开通，请稍后再试');
+      const user=await currentUser(request,env),[,kind,id,field]=wardrobe;
+      if(field&&id&&method==='GET')return await wardrobePhoto(env,user,kind,id,field);
+      if(!id&&method==='GET')return await listWardrobe(env,user,kind);
+      if(id&&method==='GET')return await getWardrobe(env,user,kind,id);
+      if(id&&!field&&method==='PUT')return await putWardrobe(request,env,user,kind,id);
+      if(id&&!field&&method==='DELETE')return await deleteWardrobe(request,env,user,kind,id);
+      fail(405,'不支持这个操作');
+    }
     if (path === '/api/me' && method === 'GET') {
       let user = await currentUser(request, env, false);
       if (!user) return json({ user: null, orders: [], generations: [] });

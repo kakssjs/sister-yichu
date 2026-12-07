@@ -8,9 +8,13 @@
     "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
     "migrations_dir": "migrations"
   }],
-  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "weave-fit-private-images" }],
+  "r2_buckets": [
+    { "binding": "IMAGES", "bucket_name": "weave-fit-private-images" },
+    { "binding": "WARDROBE", "bucket_name": "weave-fit-wardrobe" }
+  ],
   "vars": {
     "APP_ORIGIN": "https://weave-fit-web.pages.dev",
+    "WARDROBE_ENABLED": "false",
     "IMAGE_API_URL": "https://api.openai.com/v1/images/edits",
     "IMAGE_MODEL": "gpt-image-2",
     "ALIPAY_APP_ID": "",

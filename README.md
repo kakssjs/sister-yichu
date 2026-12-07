@@ -1,29 +1,35 @@
 # 穿搭魔镜 · Weave Fit
 
+## 账号与衣橱云同步
+
+网页版已接入统一云端账号：衣物与照片、收藏、个人档案、AI 次数和会员权益跟随账号。换设备登录同一账号后刷新衣橱即可继续。照片通过登录接口私密读取，不公开存储桶。旧版设备账号可在「我的 → 让旧衣橱跟随账号」验证旧密码并主动导入；重复导入会去重，原设备资料保留。
+
+**启用方法见 [CLOUD_SYNC.md](CLOUD_SYNC.md)**：先配置 D1、独立私有 `WARDROBE` 存储桶，应用所有数据库迁移，再启用 `WARDROBE_ENABLED=true`。未开通时明确显示提示，旧本机衣橱仍可使用，不会声称已云同步。云端衣橱保存需要联网；公开 App 页面可离线加载，账号、私密照片和 API 不加入 Service Worker 缓存。
+
 ## 真人 AI 试穿与支付宝收费
 
-网页版新增云端 AI 效果图与支付宝购买入口：新云端账号免费 3 次；按次 0.5 元、月卡 10 元、季卡 25 元、年卡 88.88 元，会员有效期内不限次且不自动续费。需配置 Cloudflare Pages Functions + D1 + 私有 R2、图像 API 和支付宝商家应用后才能收款。原有衣橱仍在本机，AI 试穿会经用户同意上传本次所选照片；云端账号、订单和权益保存在服务端。
+网页版新增云端 AI 效果图与支付宝购买入口：新云端账号免费 3 次；按次 0.5 元、月卡 10 元、季卡 25 元、年卡 88.88 元，会员有效期内不限次且不自动续费。需配置 Cloudflare Pages Functions + D1 + 私有 R2、图像 API 和支付宝商家应用后才能收款。AI 与衣橱使用同一个云端账号；试穿会经用户同意发送本次所选照片，生成图与衣橱照片分开保存。
 
 **开通支付宝、配置部署及验收方法见 [PAYMENTS.md](PAYMENTS.md)。** 下文关于完全本机和静态托管的说明适用于原有衣橱功能，不适用于新增的云端 AI 与支付模块。
 
 整理自己的衣橱，按季节、温度和场合寻找搭配灵感。支持上装、下装、鞋子三行独立滑动，自己组合并收藏。
 
-> **English summary** — Weave Fit is a local-first digital wardrobe. Photograph your clothes, let on-device models fill in name, category, colour and season, then build outfits by temperature-aware rules or by swiping three rows (tops, bottoms, shoes) yourself. The full App runs on your own computer with Node.js 24 and SQLite; text AI, try-on images and Taobao product cards are optional add-ons you configure locally. The repository root is also a browser-only web version with local accounts, in-browser recognition (the same models and rules via transformers.js), profiles, posters and backups — everything stays in the visitor's browser.
+> **English summary** — Weave Fit includes a browser app with account-based cloud wardrobes, private photos, profiles, favorites and Alipay billing. Recognition still runs on the device. Cloud persistence requires Cloudflare D1, a private R2 bucket and the deployment switch described in CLOUD_SYNC.md; old device-only data is preserved and can be explicitly imported. The separate full App runs locally with Node.js 24 and SQLite.
 
-仓库根目录的 [index.html](index.html) 是打开就能用的 App 风格网页版，手机和电脑都能用。手机底部有「今日、衣橱、灵感、AI 试穿、我的」五个入口，电脑使用侧栏，并提供独立搭配工作台。原有 5 张首页人物照保留为手动轮播，4 张风格照片保留为灵感卡片；每张风格图都能直接进入搭配。衣橱、收藏和本机账号继续复用原有数据，不需要迁移。
+仓库根目录的 [index.html](index.html) 是打开就能用的 App 风格网页版，手机和电脑都能用。手机底部有「今日、衣橱、灵感、AI 试穿、我的」五个入口，电脑使用侧栏，并提供独立搭配工作台。原有 5 张首页人物照保留为手动轮播，4 张风格照片保留为灵感卡片；每张风格图都能直接进入搭配。旧衣橱保留原样，云同步开通后可主动导入账号。
 
-支持通过浏览器添加到桌面，以独立窗口打开。Service Worker 只缓存明确列出的公开页面资源及参考照片；首次联网访问后，可离线使用已加载的本机衣橱功能。云端账号、订单、支付和私密生成图不缓存，AI 与支付仍需联网。图片署名可在「我的 → 隐私与数据」查看。
+支持通过浏览器添加到桌面，以独立窗口打开。Service Worker 只缓存明确列出的公开页面资源及参考照片；云端账号、衣橱照片、订单、支付和私密生成图不缓存，需要联网。图片署名可在「我的 → 隐私与数据」查看。
 
 网页版功能包括：
 
-- **本机账号**：[register.html](register.html) / [login.html](login.html) 两个页面（全屏人物照背景，与首屏同一套版式）。一家人各注册一个，衣橱、收藏和个人档案互不打扰；账号只建在这台设备的浏览器里，不需要手机号或邮箱。注册时给出一次性的找回码，忘记密码时用它重设。没登录时可以用示例衣橱试遍所有功能，保存才需要账号。
-- **拍照入橱**：在浏览器里运行与完整 App 相同的两个模型（SegFormer 衣物分割 + CLIP 款式识别，版本固定）和同一份识别规则，抠出白底单品图并填好名称、类别、季节和主色，可改回原图保存。第一次使用要征得访客同意后下载约 140 MB 模型，之后留在浏览器缓存里；照片不上传。
+- **统一云端账号**：[register.html](register.html) / [login.html](login.html) 两个页面。衣橱、收藏、档案和 AI 权益归属于账号，注册给出一次性找回码。旧设备账号仅在本机验证旧密码后导入，不以相同昵称或密码自动认领。
+- **拍照入橱**：在浏览器里运行与完整 App 相同的两个模型（SegFormer 衣物分割 + CLIP 款式识别，版本固定）和同一份识别规则，抠出白底单品图并填好名称、类别、季节和主色，可改回原图保存。第一次使用要征得访客同意后下载约 140 MB 模型，之后留在浏览器缓存里；点击保存时，照片私密存入当前账号。
 - **看天穿衣、自己滑着搭**：与 App 同一套温度规则，10 种风格、9 种场合；登录后默认用个人档案里的常穿风格。
 - **我的衣橱 / 示例衣橱 / 搭配收藏 / 个人档案**：档案字段与 App 一致（身高、体重、身形、肤色、发色、常穿风格、面部参考照片），在看天穿衣里显示成「我的参考」；收藏和当前搭配都能导出 1080×1350 的参考图；备份含照片、收藏和档案，导入到当前账号。
 - **参考衣橱**：和完整 App 同一份电商参考目录（134 件，`shopping-catalog.js` 与 `shopping-catalog-data.js` 两边共用），按类别筛选、搜品牌 / 风格 / 价位，点开详情复制淘宝链接（是淘宝搜索页，不需要任何接口）；登录后可以加入自己的衣橱，同一件不会重复加入。每件都配了 Unsplash 免费图库里真人穿着同款式、同颜色的参考照片（`outfit-independent/public/catalog-photos/`，详情里注明摄影师，不是该商品实拍）；找不到这样照片的单品不收录。
 - **账号与安全**：修改密码、换一个新的找回码、删除账号（连同数据）、退出。
 
-本机账号、单品、收藏和档案保存在访客浏览器的 IndexedDB 里，不会自动上传；本机密码和找回码只以 PBKDF2 加盐哈希保存，用来区分家人、防止误操作，衣橱数据本身没有加密。云端真人 AI 试穿与支付宝购买需按 [PAYMENTS.md](PAYMENTS.md) 配置服务后启用。文字 AI 与淘宝真实商品卡仍需独立后台；「待补」单品可直接去淘宝搜索。人物形象照、拼贴单品图和登录 / 注册页背景是 AI 生成的风格示意；示例衣橱的 18 件单品是 Unsplash 上的真实服装照片（Unsplash License），「隐私与数据」逐张注明摄影师和原图链接。
+旧版 IndexedDB 及本机密码哈希仍保留，不自动上传或删除。新云端账号使用 PBKDF2 加盐哈希与 HttpOnly Cookie。云端真人 AI 试穿与支付宝购买需按 [PAYMENTS.md](PAYMENTS.md) 配置服务后启用。文字 AI 与淘宝真实商品卡仍需独立后台；「待补」单品可直接去淘宝搜索。人物形象照和登录 / 注册页背景是 AI 生成的风格示意；示例衣橱照片来自 Unsplash，「隐私与数据」逐张注明摄影师和原图链接。
 
 ## 功能一览
 
@@ -48,7 +54,9 @@ homepage/               网页版代码与照片：
   home.css                样式（主页与登录 / 注册页共用）
   home.js                 主页交互：滚动画面、拍照入橱、看天穿衣、自己滑着搭、衣橱、个人档案、参考图、备份
   app-shell.css/js        App 页面导航、照片轮播、首页概览、桌面与手机布局
-  store.js                本机数据与本机账号（IndexedDB，主页与登录 / 注册页共用）
+  store.js                统一云端账号与衣橱 API、照片读取、版本控制和旧资料导入
+  local-store.js          旧 IndexedDB 兼容层；保留旧数据与本机密码校验
+  cloud-account-ui.js     同步状态、刷新、旧衣橱导入界面
   account.js              登录 / 注册页的交互
   recognize.js            浏览器内自动识别（按需加载 transformers.js 与模型）
   clip-type-vectors.json  预先算好的 44 个款式文字向量（由 export-type-vectors.cjs 生成）

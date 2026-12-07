@@ -62,7 +62,9 @@
     $('tryonResult').hidden = false; $('tryonPlaceholder').hidden = true;
   }
   async function refresh() {
-    var data = await api('/api/me'); user = data.user; state = data;
+    var data = await api('/api/me');
+    if(user?.username!==data.user?.username){clearPending();$('tryonImage').removeAttribute('src');$('tryonResult').hidden=true;$('tryonPlaceholder').hidden=false;$('cloudRecovery').hidden=true;$('cloudRecoveryCode').textContent='';}
+    user = data.user; state = data;
     if (!user) { state.orders = []; state.generations = []; clearPending(); }
     render();
     if (!generating && state.generations[0]?.status === 'succeeded') showImage(state.generations[0]);
@@ -93,6 +95,7 @@
       var data = await post('/api/auth/' + action, { username: authForm.elements.username.value, password: authForm.elements.password.value, recoveryCode: authForm.elements.recoveryCode.value });
       authForm.elements.password.value = ''; authForm.elements.recoveryCode.value = '';
       user = data.user;
+      window.dispatchEvent(new Event('weave:account-changed'));
       if (data.recoveryCode) { $('cloudRecoveryCode').textContent = data.recoveryCode; $('cloudRecovery').hidden = false; }
       message('cloudAuthStatus', action === 'register' ? '注册成功，已领取 3 次免费 AI 试穿。请保存找回码。' : '已登录云端 AI 账号。');
       await refresh(); restorePending();
@@ -111,7 +114,7 @@
   $('cloudRecoveryDismiss').addEventListener('click', function () { $('cloudRecovery').hidden = true; $('cloudRecoveryCode').textContent = ''; });
   $('cloudLogout').addEventListener('click', async function () {
     try {
-      await post('/api/auth/logout'); user = null; state = { orders: [], generations: [] };
+      await window.WeaveStore.logout(); user = null; state = { orders: [], generations: [] };
       clearPending(); clearTimeout(timer); timer = null;
       $('tryonImage').removeAttribute('src'); $('tryonDownload').removeAttribute('href'); $('tryonResult').hidden = true; $('tryonPlaceholder').hidden = false;
       $('cloudRecovery').hidden = true; $('cloudRecoveryCode').textContent = ''; render(); message('cloudAuthStatus', '已退出云端 AI 账号。');
@@ -228,4 +231,5 @@
     } catch (e) { message('cloudService', e.message); }
     render();
   })();
+  window.addEventListener('weave:account-changed',function(){refresh().catch(function(error){message('cloudAuthStatus',error.message);});});
 })();

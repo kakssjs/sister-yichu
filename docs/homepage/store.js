@@ -1,150 +1,120 @@
-/* 网页版的本机数据与本机账号，主页（home.js）和登录 / 注册页（account.js）共用这一份。
-   IndexedDB「weave-fit-web」第 2 版有三个表：
-     people  本机账号：昵称、密码哈希与找回码哈希（PBKDF2-SHA256，随机盐）、个人档案、面部参考照片（Blob）
-     items   单品：owner 为账号 id；image（白底单品图或照片）、original（原图）为 Blob
-     looks   搭配收藏：owner 为账号 id
-   第 1 版留下的单品和收藏没有 owner，由这台设备上第一个注册的账号认领。
-   当前登录的账号：勾选「记住我」时记在 localStorage，否则记在 sessionStorage（关闭浏览器即退出）。
-   数据只在这台设备的这个浏览器里；密码用来区分家人、防止误操作，数据本身没有加密。 */
+/* 一个云端账号保管衣橱、收藏、档案和 AI 权益。旧 IndexedDB 只用于用户主动迁移，不自动上传。 */
 (function(root){
 'use strict';
-const NAME='weave-fit-web',VERSION=2,SESSION_KEY='weave-fit-session',ITERATIONS=210000;
-const STORES=['items','looks','people'];
-let dbPromise=null,volatile=false,memorySession=null;
-const memory={items:new Map(),looks:new Map(),people:new Map()};
-
-function open(){
-  if(dbPromise)return dbPromise;
-  dbPromise=new Promise(resolve=>{
-    try{
-      const req=root.indexedDB.open(NAME,VERSION);
-      req.onupgradeneeded=()=>{const d=req.result;STORES.forEach(name=>{if(!d.objectStoreNames.contains(name))d.createObjectStore(name,{keyPath:'id'});});};
-      req.onsuccess=()=>{const d=req.result;d.onversionchange=()=>d.close();resolve(d);};
-      req.onerror=req.onblocked=()=>resolve(null);
-    }catch(e){resolve(null);}
-  }).then(d=>{if(!d)volatile=true;return d;});
-  return dbPromise;
+const Local=root.WeaveLocalStore,SESSION_KEY='weave-cloud-account-change';
+let service=null,servicePromise=null,person=null,identity=null,records={items:new Map(),looks:new Map(),profile:new Map()};
+let running=0;const waiting=[];
+async function limited(fn){if(running>=4)await new Promise(resolve=>waiting.push(resolve));running++;try{return await fn();}finally{running--;waiting.shift()?.();}}
+function clear(){person=null;identity=null;records={items:new Map(),looks:new Map(),profile:new Map()};}
+function signal(){try{localStorage.setItem(SESSION_KEY,String(Date.now())+Math.random());}catch{}root.dispatchEvent(new Event('weave:account-changed'));}
+async function api(path,options={}){
+  let response;
+  try{response=await fetch(path,{credentials:'same-origin',cache:'no-store',...options,headers:{...(identity?{'X-Weave-Account':identity.username}:{}),...options.headers}});}catch{throw Error('无法连接云端，未保存任何更改。请联网后重试');}
+  let data;try{data=await response.json();}catch{throw Error('云端账号服务尚未部署，请稍后再试');}
+  if(!response.ok){const error=Error(data.error||'云端操作失败，请重试');error.status=response.status;throw error;}return data;
 }
-function request(d,name,mode,run){
-  return new Promise((resolve,reject)=>{
-    const t=d.transaction(name,mode),req=run(t.objectStore(name));
-    t.oncomplete=()=>resolve(req?req.result:undefined);
-    t.onerror=t.onabort=()=>reject(t.error||new Error('浏览器拒绝了保存'));
+async function ready(){
+  if(!servicePromise)servicePromise=api('/api/status').then(data=>service=data).catch(error=>{servicePromise=null;throw error;});
+  return servicePromise;
+}
+async function requireCloud(){const status=await ready();if(!status.wardrobeReady)throw Error('衣橱云同步尚未开通；旧数据仍留在原设备。请完成云端配置后登录');}
+function own(id){if(!person||person.localOnly||id!==person.id)throw Error('账号已变化，请重新登录');}
+async function hydrate(kind,row){
+  const account=identity?.id,username=identity?.username;
+  const old=records[kind].get(row.id);
+  if(old&&old._revision===row._revision)return old;
+  for(const [field,url] of Object.entries(row._photos||{})){
+    if(!url.startsWith('/api/wardrobe/'+kind+'/'+row.id+'/photo/'))throw Error('照片地址不正确');
+    row[field]=await limited(async()=>{if(identity?.id!==account)throw Error('账号已切换');const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{'X-Weave-Account':username}});if(!response.ok)throw Error('私密照片读取失败，请刷新后重试');return response.blob();});
+  }
+  if(identity?.id!==account)throw Error('账号已切换');
+  records[kind].set(row.id,row);return row;
+}
+async function currentPerson(){
+  const status=await ready();
+  if(!status.wardrobeReady){const old=await Local.currentPerson();person=old?{...old,localOnly:true}:null;return person;}
+  const data=await api('/api/me',{headers:{'X-Weave-Account':''}}),user=data.user;
+  if(!user){clear();return null;}
+  if(identity?.id!==user.id)clear();identity=user;
+  let profile;
+  try{profile=await hydrate('profile',(await api('/api/wardrobe/profile/me')).record);}catch(error){if(error.status!==404)throw error;}
+  person={id:user.id,username:user.username,nickname:profile?.nickname||user.username,created:0,profile:profile?.profile||{},face:profile?.face||null};
+  return person;
+}
+async function all(kind){
+  const status=await ready();if(!status.wardrobeReady)return Local.all(kind);
+  if(!person)return [];
+  own(person.id);const account=person.id,data=await api('/api/wardrobe/'+kind);
+  const rows=await Promise.all(data.records.map(row=>hydrate(kind,row)));
+  if(person?.id!==account)throw Error('账号已切换，请刷新');
+  const ids=new Set(rows.map(row=>row.id));for(const id of records[kind].keys())if(!ids.has(id))records[kind].delete(id);
+  return rows;
+}
+async function get(kind,id){return (await all(kind)).find(row=>row.id===id)||null;}
+async function put(kind,value){
+  if(!(await ready()).wardrobeReady)return Local.put(kind,value);
+  await requireCloud();own(value.owner||person?.id);
+  const account=person.id,old=records[kind].get(value.id),revision=value._revision??old?._revision??0;
+  const form=new FormData(),data={...value},images={};
+  for(const field of ({items:['image','original'],looks:[],profile:['face']}[kind]||[])){
+    const blob=value[field];delete data[field];
+    if(blob instanceof Blob&&blob!==old?.[field]){images[field]='upload';form.set(field,blob,field+'.'+(blob.type.split('/')[1]||'jpg'));}
+    else images[field]=blob===null?'remove':'keep';
+  }
+  delete data._photos;delete data._revision;delete data.owner;delete data.id;
+  form.set('meta',JSON.stringify({revision,value:data,images}));
+  return limited(async()=>{
+    if(person?.id!==account)throw Error('账号已切换，未保存');
+    const result=(await api('/api/wardrobe/'+kind+'/'+encodeURIComponent(value.id),{method:'PUT',body:form})).record;
+    for(const field of Object.keys(images))if(images[field]==='upload')result[field]=value[field];else if(images[field]==='keep'&&old?.[field])result[field]=old[field];
+    if(person?.id!==account)throw Error('数据已存入原账号，当前账号已切换');
+    records[kind].set(value.id,result);return result;
   });
 }
-async function all(name){const d=await open();if(!d)return [...memory[name].values()];const rows=await request(d,name,'readonly',s=>s.getAll());return Array.isArray(rows)?rows:[];}
-async function get(name,id){const d=await open();if(!d)return memory[name].get(id)||null;return (await request(d,name,'readonly',s=>s.get(id)))||null;}
-async function put(name,value){const d=await open();if(!d){memory[name].set(value.id,value);return;}await request(d,name,'readwrite',s=>s.put(value));}
-async function remove(name,id){const d=await open();if(!d){memory[name].delete(id);return;}await request(d,name,'readwrite',s=>s.delete(id));}
-function newId(prefix){return prefix+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
-
-/* ---------- 本机账号 ---------- */
-const encoder=new TextEncoder();
-/* 浏览器只在安全来源（HTTPS 或本机 127.0.0.1 / localhost）提供 crypto.subtle；用局域网 IP 的 http 地址打开时账号功能不可用 */
-const secure=!!(root.crypto&&root.crypto.subtle);
-const INSECURE='账号功能需要通过 HTTPS（或本机 127.0.0.1）打开这个网页';
-function hex(buffer){return Array.from(new Uint8Array(buffer),b=>b.toString(16).padStart(2,'0')).join('');}
-async function derive(password,saltHex,iterations){
-  if(!secure)throw new Error(INSECURE);
-  const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
-  const salt=new Uint8Array(saltHex.match(/../g).map(h=>parseInt(h,16)));
-  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations},key,256));
+async function remove(kind,id){
+  if(!(await ready()).wardrobeReady)return Local.remove(kind,id);
+  await requireCloud();own(person?.id);const account=person.id,row=records[kind].get(id);if(!row)throw Error('记录状态未知，请刷新后重试');
+  await api('/api/wardrobe/'+kind+'/'+encodeURIComponent(id),{method:'DELETE',headers:{'If-Match':String(row._revision)}});
+  if(person?.id!==account)throw Error('原账号的记录已删除，当前账号已切换');records[kind].delete(id);
 }
-function same(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;}
-function cleanNickname(value){const name=String(value==null?'':value).replace(/\s+/g,' ').trim();if(!name||name.length>24)throw new Error('昵称需要 1–24 个字');return name;}
-function checkPassword(value){if(typeof value!=='string'||value.length<10||value.length>200)throw new Error('密码需要 10–200 位');}
-function publicPerson(p){return p?{id:p.id,nickname:p.nickname,created:p.created,profile:p.profile||{},face:p.face instanceof Blob?p.face:null}:null;}
-async function hashFor(password){const salt=hex(crypto.getRandomValues(new Uint8Array(16)));return {salt,iterations:ITERATIONS,hash:await derive(password,salt,ITERATIONS)};}
-/* 校验失败统一等 600ms 再报错，减慢在页面上逐个试密码 */
-async function check(secret,record,message){
-  const ok=typeof secret==='string'&&secret!==''&&record&&typeof record.salt==='string'&&same(await derive(secret,record.salt,record.iterations||ITERATIONS),record.hash);
-  if(!ok){await new Promise(r=>setTimeout(r,600));throw new Error(message);}
+async function post(path,data){return api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});}
+async function authenticate(action,data){
+  await requireCloud();clear();const result=await post('/api/auth/'+action,data);await currentPerson();signal();return {person,recoveryCode:result.recoveryCode};
 }
-function verify(person,password){return check(password,person,'密码不对，请再试一次');}
-/* 找回码：12 位，去掉容易看错的 0 O 1 I L，按 4 位一组显示；只保存哈希，只在生成时显示一次 */
-const CODE_ALPHABET='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-function recoveryCode(){
-  const out=[];
-  while(out.length<12)for(const b of crypto.getRandomValues(new Uint8Array(16)))if(b<248&&out.length<12)out.push(CODE_ALPHABET[b%31]);
-  return out.join('').replace(/(.{4})(?=.)/g,'$1-');
+async function logout(){
+  const status=await ready();if(status.accountsReady)await post('/api/auth/logout',{});clear();Local.logout();signal();
 }
-function normalizeCode(code){return String(code==null?'':code).toUpperCase().replace(/[^A-Z0-9]/g,'');}
-async function issueRecovery(person){const code=recoveryCode();person.recovery=await hashFor(normalizeCode(code));return code;}
-async function listPeople(){return (await all('people')).map(p=>({id:p.id,nickname:p.nickname,created:p.created})).sort((a,b)=>a.created-b.created);}
-/* 第 1 版留下、还没有主人的单品和收藏，交给这个账号 */
-async function adopt(owner){
-  let count=0;
-  for(const name of ['items','looks'])for(const row of await all(name))if(!row.owner){row.owner=owner;await put(name,row);if(name==='items')count++;}
-  return count;
-}
-async function register({nickname,password,remember}){
-  const name=cleanNickname(nickname);checkPassword(password);
-  const people=await all('people');
-  if(people.some(p=>p.nickname.toLowerCase()===name.toLowerCase()))throw new Error('这台设备上已经有叫「'+name+'」的账号，换个昵称或直接登录');
-  const person=Object.assign({id:newId('p'),nickname:name,created:Date.now(),profile:{},face:null},await hashFor(password));
-  const code=await issueRecovery(person);
-  await put('people',person);
-  const adopted=people.length?0:await adopt(person.id);
-  setSession(person.id,remember!==false);
-  return {person:publicPerson(person),adopted,recoveryCode:code};
-}
-/* 忘记密码：用找回码设新密码并登录；用过的找回码作废，换发一个新的 */
-async function resetPassword({id,code,password,remember}){
-  const person=await get('people',id);
-  if(!person)throw new Error('没有找到这个账号');
-  checkPassword(password);
-  await check(normalizeCode(code),person.recovery,'找回码不对，请核对后再试');
-  Object.assign(person,await hashFor(password));
-  const next=await issueRecovery(person);
-  await put('people',person);
-  setSession(person.id,remember!==false);
-  return {person:publicPerson(person),recoveryCode:next};
-}
-/* 已登录时换一个新的找回码（需要当前密码），旧的随即失效 */
-async function renewRecoveryCode(id,password){
-  const person=await get('people',id);await verify(person,password);
-  const code=await issueRecovery(person);await put('people',person);return code;
-}
-async function login({id,password,remember}){
-  const person=await get('people',id);
-  if(!person)throw new Error('没有找到这个账号');
-  await verify(person,password);
-  setSession(person.id,remember!==false);
-  return publicPerson(person);
-}
-function setSession(id,remember){
-  const value=JSON.stringify({id,at:Date.now()});memorySession=id;
-  try{(remember?root.localStorage:root.sessionStorage).setItem(SESSION_KEY,value);(remember?root.sessionStorage:root.localStorage).removeItem(SESSION_KEY);}catch{/* 存储不可用时只在本页记住 */}
-}
-function logout(){memorySession=null;try{root.localStorage.removeItem(SESSION_KEY);root.sessionStorage.removeItem(SESSION_KEY);}catch{}}
-function sessionId(){
-  try{const raw=root.sessionStorage.getItem(SESSION_KEY)||root.localStorage.getItem(SESSION_KEY);if(raw)return JSON.parse(raw).id||null;}catch{}
-  return memorySession;
-}
-async function currentPerson(){const id=sessionId();if(!id)return null;const person=await get('people',id);if(!person){logout();return null;}return publicPerson(person);}
-/* 保存个人档案；face 为 undefined 时不改面部参考照片，null 时删除；nickname 给出时同时改昵称 */
 async function saveProfile(id,profile,face,nickname){
-  const person=await get('people',id);if(!person)throw new Error('账号不存在，请重新登录');
-  if(nickname!==undefined){
-    const name=cleanNickname(nickname),people=await all('people');
-    if(people.some(p=>p.id!==id&&p.nickname.toLowerCase()===name.toLowerCase()))throw new Error('这台设备上已经有叫「'+name+'」的账号');
-    person.nickname=name;
+  if(!(await ready()).wardrobeReady)return Local.saveProfile(id,profile,face,nickname);
+  own(id);const old=records.profile.get('me');
+  const row=await put('profile',{id:'me',owner:id,_revision:old?._revision||0,nickname:nickname===undefined?person.nickname:nickname,profile,face});
+  person={...person,nickname:row.nickname||identity.username,profile:row.profile,face:row.face||null};return person;
+}
+async function changePassword(id,password,next){if(!(await ready()).wardrobeReady)return Local.changePassword(id,password,next);own(id);await post('/api/account/password',{password,next});signal();}
+async function renewRecoveryCode(id,password){if(!(await ready()).wardrobeReady)return Local.renewRecoveryCode(id,password);own(id);return (await post('/api/account/recovery',{password})).recoveryCode;}
+async function deleteAccount(id,password){if(!(await ready()).wardrobeReady)return Local.deleteAccount(id,password);own(id);await post('/api/account/delete',{password,confirm:identity.username});clear();signal();}
+async function digest(value){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,28);}
+async function migrateLocal(id,password,progress){
+  await requireCloud();own(person?.id);const cloudId=person.id;
+  const old=await Local.login({id,password,remember:false});
+  const [items,looks,cloudItems,cloudLooks]=await Promise.all([Local.all('items'),Local.all('looks'),all('items'),all('looks')]);
+  const yours=items.filter(x=>x.owner===old.id),favorites=looks.filter(x=>x.owner===old.id),renamed={},existing={items:new Set(cloudItems.map(x=>x.id)),looks:new Set(cloudLooks.map(x=>x.id))};
+  for(const item of yours)renamed[item.id]='m_'+await digest(old.id+':item:'+item.id);
+  let count=0,total=yours.length+favorites.length;
+  for(const [kind,list] of [['items',yours],['looks',favorites]])for(const source of list){
+    if(person?.id!==cloudId)throw Error('账号已切换，迁移已停止；已上传的数据仍在原账号中');
+    const key=kind==='items'?renamed[source.id]:'m_'+await digest(old.id+':look:'+source.id);
+    if(!existing[kind].has(key))await put(kind,{...source,id:key,owner:cloudId,_revision:0,...(kind==='looks'?{ids:source.ids.map(x=>renamed[x]||x)}:{})});
+    count++;progress?.(count,total);
   }
-  person.profile=profile&&typeof profile==='object'?profile:{};
-  if(face!==undefined)person.face=face instanceof Blob?face:null;
-  await put('people',person);return publicPerson(person);
+  if(!records.profile.has('me'))await saveProfile(cloudId,old.profile||{},old.face||null,old.nickname);
+  return {items:yours.length,looks:favorites.length};
 }
-async function changePassword(id,current,next){
-  const person=await get('people',id);await verify(person,current);checkPassword(next);
-  Object.assign(person,await hashFor(next));await put('people',person);
-}
-/* 删除账号：连同这个账号的单品和收藏一起删除 */
-async function deleteAccount(id,password){
-  const person=await get('people',id);await verify(person,password);
-  for(const name of ['items','looks'])for(const row of await all(name))if(row.owner===id)await remove(name,row.id);
-  await remove('people',id);
-  if(sessionId()===id)logout();
-}
-
-root.WeaveStore={SESSION_KEY,secure,INSECURE,all,get,put,remove,newId,isVolatile:()=>open().then(()=>volatile),listPeople,register,login,resetPassword,renewRecoveryCode,logout,sessionId,currentPerson,saveProfile,changePassword,deleteAccount};
+root.WeaveStore={SESSION_KEY,secure:!!crypto.subtle,INSECURE:'请通过 HTTPS 打开网站',ready,all,get,put,remove,
+  newId:prefix=>prefix+crypto.randomUUID().replace(/-/g,'').slice(0,30),isVolatile:async()=>(await ready()).wardrobeReady?false:Local.isVolatile(),currentPerson,
+  register:data=>authenticate('register',{username:data.username,password:data.password}),
+  login:async data=>data.id&&!(await ready()).wardrobeReady?Local.login(data):authenticate('login',{username:data.username,password:data.password}),
+  resetPassword:data=>authenticate('recover',{username:data.username,password:data.password,recoveryCode:data.code}),
+  logout,saveProfile,changePassword,renewRecoveryCode,deleteAccount,migrateLocal,
+  listLegacyPeople:()=>Local.listPeople(),legacy:Local,account:()=>person,refresh:currentPerson};
 })(window);

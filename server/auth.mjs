@@ -3,11 +3,11 @@ const COOKIE = '__Host-weave-cloud';
 export function tokenFrom(request) {
   return request.headers.get('cookie')?.split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || '';
 }
-export async function currentUser(request, env, required = true) {
+export async function currentUser(request, env, required = true, allowDisabled = false) {
   const token = tokenFrom(request);
   const user = token ? await first(env.DB, `SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id
-    WHERE s.token_hash=? AND s.expires_at>?`, await sha(token), now()) : null;
-  if (!user && required) fail(401, '请先登录云端 AI 账号');
+    WHERE s.token_hash=? AND s.expires_at>? AND (u.disabled=0 OR ?=1)`, await sha(token), now(), allowDisabled?1:0) : null;
+  if (!user && required) fail(401, '请先登录账号');
   const expected = request.headers.get('x-weave-account');
   if (user && expected && user.username !== expected) fail(409, '云端账号已在其他页面切换，请刷新后重试');
   return user;
@@ -23,7 +23,7 @@ async function session(db, userId) {
   return { 'Set-Cookie': cookie(token, 30 * 86400) };
 }
 export function entitlement(user) {
-  return { username: user.username, freeRemaining: 3 - user.free_used, credits: user.credits,
+  return { id: user.id, username: user.username, freeRemaining: 3 - user.free_used, credits: user.credits,
     subscriptionExpires: user.subscription_expires, member: user.subscription_expires > now() };
 }
 export async function auth(request, env, action) {
@@ -46,7 +46,7 @@ export async function auth(request, env, action) {
     } catch (e) { if (String(e.message).includes('UNIQUE')) fail(409, '这个云端账号已存在'); throw e; }
     return json({ user: entitlement(await first(env.DB, 'SELECT * FROM users WHERE id=?', id)), recoveryCode: recovery }, 201, await session(env.DB, id));
   }
-  const user = await first(env.DB, 'SELECT * FROM users WHERE username=?', username);
+  const user = await first(env.DB, 'SELECT * FROM users WHERE username=? AND disabled=0', username);
   if (action === 'recover') {
     if (!user || typeof data.recoveryCode !== 'string' || !equal(await sha(data.recoveryCode.trim()), user.recovery_hash)) fail(401, '账号或找回码不正确');
     const salt = random(), recovery = random();
@@ -61,4 +61,46 @@ export async function auth(request, env, action) {
   const hash = await passwordHash(data.password, user?.salt || 'unknown-account-salt');
   if (!user || !equal(hash, user.password_hash)) fail(401, '账号或密码不正确');
   return json({ user: entitlement(user) }, 200, await session(env.DB, user.id));
+}
+
+// 衣橱和 AI 使用同一个账号；修改密码时撤销其他设备的旧会话。
+export async function accountSecurity(request,env,user,action){
+  const data=await bodyJSON(request);
+  await rate(env.DB,'security:'+user.id,12,900);
+  if(typeof data.password!=='string'||!equal(await passwordHash(data.password,user.salt),user.password_hash))fail(401,'当前密码不正确');
+  if(action==='delete'){
+    if(data.confirm!==user.username)fail(400,'请确认要注销的账号');
+    // 先停用账号并使所有会话失效，再清除私密资料。交易账目保留账号内部编号。
+    const changed=await env.DB.batch([
+      statement(env.DB,'UPDATE users SET disabled=1 WHERE id=? AND password_hash=?',user.id,user.password_hash),
+      statement(env.DB,"UPDATE generations SET status='failed' WHERE user_id=? AND status='pending' AND EXISTS(SELECT 1 FROM users WHERE id=? AND disabled=1)",user.id,user.id)
+    ]);
+    if(!changed[0].meta.changes)fail(409,'账号状态已变化，请重新登录');
+    for(const [bucket,prefix] of [[env.WARDROBE,'wardrobe/'+user.id+'/'],[env.IMAGES,'results/'+user.id+'/']]){
+      if(!bucket)continue;let cursor;
+      do{const page=await bucket.list({prefix,cursor});await Promise.all(page.objects.map(x=>bucket.delete(x.key)));cursor=page.truncated?page.cursor:undefined;}while(cursor);
+    }
+    await env.DB.batch([
+      statement(env.DB,'DELETE FROM wardrobe_records WHERE user_id=?',user.id),
+      statement(env.DB,'DELETE FROM sessions WHERE user_id=?',user.id),
+      statement(env.DB,"UPDATE generations SET status='failed',object_key=NULL WHERE user_id=? AND status='pending'",user.id),
+      statement(env.DB,'UPDATE generations SET object_key=NULL WHERE user_id=?',user.id),
+      statement(env.DB,"UPDATE users SET username=?,password_hash='',salt='',recovery_hash='' WHERE id=?",'deleted_'+user.id,user.id)
+    ]);
+    return json({ok:true},200,{'Set-Cookie':cookie('',0)});
+  }
+  if(action==='password'){
+    if(typeof data.next!=='string'||data.next.length<10||data.next.length>128)fail(400,'新密码需要 10–128 位');
+    const salt=random(),hash=await passwordHash(data.next,salt);
+    const result=await env.DB.batch([
+      statement(env.DB,'UPDATE users SET password_hash=?,salt=? WHERE id=? AND password_hash=? AND disabled=0',hash,salt,user.id,user.password_hash),
+      statement(env.DB,'DELETE FROM sessions WHERE user_id=? AND changes()=1',user.id)
+    ]);
+    if(!result[0].meta.changes)fail(409,'密码已变化，请重新登录');
+    return json({ok:true},200,await session(env.DB,user.id));
+  }
+  const recovery=random();
+  const result=await run(env.DB,'UPDATE users SET recovery_hash=? WHERE id=? AND password_hash=? AND disabled=0',await sha(recovery),user.id,user.password_hash);
+  if(!result.meta.changes)fail(409,'账号状态已变化，请重新登录');
+  return json({recoveryCode:recovery});
 }

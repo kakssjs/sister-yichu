@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <!-- 只允许本站脚本和固定版本的识别库（jsDelivr）；识别模型从 Hugging Face 或国内镜像下载，WebAssembly 需要 wasm-unsafe-eval -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <meta name="description" content="穿搭魔镜 Weave Fit：打开网页就能用的数字衣橱。拍照自动抠图识别，按温度、天气和场合从你已有的衣服里搭出一整套，也能三行滑动自己搭。不用下载安装，账号和衣橱只保存在你自己的浏览器里。">
+  <meta name="description" content="穿搭魔镜 Weave Fit：打开网页就能用的数字衣橱。拍照自动抠图识别，按温度、天气和场合从你已有的衣服里搭出一整套，也能三行滑动自己搭。不用下载安装，登录同一账号可跨设备保存衣橱、收藏和档案。">
   <meta property="og:type" content="website">
   <meta property="og:title" content="穿搭魔镜 · Weave Fit —— 用已有的衣服，每天穿出新的一套">
   <meta property="og:description" content="打开网页就能用的数字衣橱：拍照入橱、看天穿衣、自己滑着搭、收藏和参考图。不用下载，不用安装，衣橱只留在你自己的设备上。">
@@ -32,10 +32,12 @@
   <script src="./outfit-independent/public/look-reference.js" defer></script>
   <script src="./outfit-independent/public/shopping-catalog-data.js" defer></script>
   <script src="./outfit-independent/public/shopping-catalog.js" defer></script>
+  <script src="./homepage/local-store.js" defer></script>
   <script src="./homepage/store.js" defer></script>
   <script src="./homepage/home.js" defer></script>
   <script src="./homepage/billing.js" defer></script>
   <script src="./homepage/app-shell.js" defer></script>
+  <script src="./homepage/cloud-account-ui.js" defer></script>
 
 <style>
 .hero-spacer{position:relative;z-index:18;padding:0 0 40px;pointer-events:none}
@@ -202,14 +204,14 @@
         <div class="section-head reveal">
           <p class="index-cell">功能 · FEATURES</p>
           <h2 id="featuresTitle">从一张照片，到每天出门的一整套。</h2>
-          <p>打开网页就能用，不用下载，也不用安装。注册一个本机账号，衣服、收藏和个人档案就保存在这台设备的浏览器里；登录前，先用一份示例衣橱把每个功能都试一遍。</p>
+          <p>打开网页就能用，不用下载，也不用安装。注册一个云端账号，衣服、收藏和个人档案就能随账号换设备；登录前，先用一份示例衣橱把每个功能都试一遍。</p>
         </div>
 
         <article class="feature-row" id="add" aria-labelledby="addTitle">
           <div class="feature-copy reveal">
             <p class="feature-kicker"><span>01</span>拍照入橱</p>
             <h3 id="addTitle">拍一张，放进你的衣橱。</h3>
-            <p>手机上直接拍照，电脑上选一张照片或把照片拖进来。网页在你的浏览器里抠出白底单品图，填好名称、类别、季节和主色，你确认后存进衣橱。照片不会上传。</p>
+            <p>手机上直接拍照，电脑上选一张照片或把照片拖进来。网页在你的浏览器里抠出白底单品图，填好名称、类别、季节和主色，你确认后保存到当前账号的私密云端衣橱。</p>
             <ul class="ticks">
               <li><svg aria-hidden="true"><use href="#i-check"/></svg>和完整 App 同一套识别模型与规则，填好的每一项都可以再改</li>
               <li><svg aria-hidden="true"><use href="#i-check"/></svg>第一次自动识别要下载约 140 MB 模型，之后直接识别</li>
@@ -379,7 +381,7 @@
                       <div class="face-tools">
                         <label class="button ghost small">选一张面部参考照片<input type="file" id="pfFace" class="visually-hidden" accept="image/*"></label>
                         <button type="button" class="button ghost small danger" id="pfFaceRemove" hidden>删除照片</button>
-                        <small>作为你自己的穿搭参考，显示在「看天穿衣」里；不会做人脸识别，只保存在这台设备上。</small>
+                        <small>作为你自己的穿搭参考，显示在「看天穿衣」里；不会做人脸识别；保存档案后，照片随账号私密保存。</small>
                       </div>
                     </div>
                     <div class="form-grid">
@@ -400,24 +402,24 @@
                     <summary>账号与安全</summary>
                     <form class="mini-form" id="passwordForm" novalidate>
                       <b>修改密码</b>
-                      <input type="password" id="pwCurrent" autocomplete="current-password" maxlength="200" placeholder="当前密码" aria-label="当前密码">
-                      <input type="password" id="pwNew" autocomplete="new-password" maxlength="200" placeholder="新密码（10–200 位）" aria-label="新密码">
-                      <input type="password" id="pwConfirm" autocomplete="new-password" maxlength="200" placeholder="再输入一次新密码" aria-label="再输入一次新密码">
+                      <input type="password" id="pwCurrent" autocomplete="current-password" maxlength="128" placeholder="当前密码" aria-label="当前密码">
+                      <input type="password" id="pwNew" autocomplete="new-password" maxlength="128" placeholder="新密码（10–128 位）" aria-label="新密码">
+                      <input type="password" id="pwConfirm" autocomplete="new-password" maxlength="128" placeholder="再输入一次新密码" aria-label="再输入一次新密码">
                       <button type="submit" class="button ghost small">修改密码</button>
                       <p class="form-status" id="pwStatus" aria-live="polite"></p>
                     </form>
                     <form class="mini-form" id="recoveryForm" novalidate>
                       <b>找回码</b>
                       <small>忘记密码时，在登录页用它重设密码。找回码丢了就在这里换一个，旧的随即失效。</small>
-                      <input type="password" id="rcPassword" autocomplete="current-password" maxlength="200" placeholder="当前密码" aria-label="当前密码">
+                      <input type="password" id="rcPassword" autocomplete="current-password" maxlength="128" placeholder="当前密码" aria-label="当前密码">
                       <button type="submit" class="button ghost small">换一个新的找回码</button>
                       <p class="recovery-code" id="rcCode" hidden></p>
                       <p class="form-status" id="rcStatus" aria-live="polite"></p>
                     </form>
                     <form class="mini-form" id="deleteForm" novalidate>
                       <b>删除账号</b>
-                      <small>连同这个账号的单品、收藏和档案一起删除，不能恢复。建议先导出备份。</small>
-                      <input type="password" id="delPassword" autocomplete="current-password" maxlength="200" placeholder="当前密码" aria-label="当前密码">
+                      <small>删除这个账号的衣物、照片、收藏和档案，不能恢复。建议先导出备份；已发生的交易账目保留内部编号。</small>
+                      <input type="password" id="delPassword" autocomplete="current-password" maxlength="128" placeholder="当前密码" aria-label="当前密码">
                       <button type="submit" class="button ghost small danger">删除账号</button>
                       <p class="form-status" id="delStatus" aria-live="polite"></p>
                     </form>
@@ -458,7 +460,7 @@
             <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-cart"/></svg></span><h4>补齐缺的那一件</h4><p>衣橱缺什么就标出「待补」和款式建议，点一下去淘宝搜索这一款；也可以到<a href="#catalog">参考衣橱</a>里挑一件。</p></article>
             <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-backup"/></svg></span><h4>备份与换设备</h4><p>导出一个含照片和档案的备份文件，在新手机或新电脑上登录后导入，衣橱原样回来。</p></article>
             <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-phone"/></svg></span><h4>手机电脑都能用</h4><p>同一个网页：手机上直接拍照入橱，电脑上看大图慢慢挑。不用下载任何 App。</p></article>
-            <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-user"/></svg></span><h4>一家人各用各的</h4><p>每人注册一个本机账号，衣橱、收藏和个人档案互不打扰；不需要手机号，也不需要邮箱。</p></article>
+            <article class="more-card reveal"><span class="more-icon"><svg aria-hidden="true"><use href="#i-user"/></svg></span><h4>一家人各用各的</h4><p>每人注册一个云端账号，衣橱、收藏和个人档案互不打扰；不需要手机号，也不需要邮箱。</p></article>
           </div>
         </div>
       </div>
@@ -474,8 +476,8 @@
         <p id="cloudService" class="cloud-notice" role="status">正在检查 AI 与支付宝服务…</p>
         <div class="cloud-account">
           <div>
-            <h3>我的 AI 账号</h3>
-            <p>云端账号用于保存购买记录、剩余次数和会员有效期，可跨设备登录。本机衣橱账号继续保管你的衣橱。</p>
+            <h3>我的账号</h3>
+            <p>同一个账号保存衣橱、收藏、个人档案、购买记录和会员权益，换设备登录也能继续。旧设备账号可在「我的」中导入。</p>
             <p id="cloudBalance" aria-live="polite">登录后查看免费次数和会员权益。</p>
             <button type="button" class="button ghost" id="cloudLogout" hidden>退出云端账号</button>
           </div>
@@ -532,12 +534,12 @@
           <div class="section-head">
             <p class="index-cell">隐私 · PRIVACY</p>
             <h2 id="privacyTitle">你的衣橱，只放在你自己的设备上。</h2>
-            <p>日常衣橱、照片、收藏与本机账号保存在浏览器里。使用云端 AI 试穿时，仅在你同意后上传本次本人照片、服装参考图与描述；云端保存 AI 账号、订单、次数和会员期限，效果图私密保存 7 天。</p>
+            <p>云同步开通后，保存的衣物照片、收藏和个人档案会归属于云端账号，仅本人登录后可读取。旧设备数据不会自动上传；可主动导入。AI 试穿另需单次同意，生成图私密保存 7 天。</p>
           </div>
           <ul class="privacy-points">
-            <li><svg aria-hidden="true"><use href="#i-camera"/></svg><div><b>由你决定何时上传</b><span>抠图、识别与取主色在浏览器里完成。只有主动使用 AI 试穿时，本次所选照片才会通过服务器发送给图像服务商；服务器不持久保存输入照片，服务商的数据处理政策仍适用。</span></div></li>
-            <li><svg aria-hidden="true"><use href="#i-lock"/></svg><div><b>衣橱与 AI 账号各自保管</b><span>本机账号保管衣橱；云端账号支持跨设备查看会员和次数。两种账号的密码均保存为加盐哈希。</span></div></li>
-            <li><svg aria-hidden="true"><use href="#i-backup"/></svg><div><b>数据由你自己保管</b><span>清除浏览器的网站数据会清空账号和衣橱，记得先导出一份备份。</span></div></li>
+            <li><svg aria-hidden="true"><use href="#i-camera"/></svg><div><b>由你决定何时上传</b><span>抠图、识别与取主色在浏览器里完成。点击保存衣物或档案时，照片私密保存到账号。主动使用 AI 试穿并同意后，本次所选照片才发送给图像服务商，服务商的数据处理政策仍适用。</span></div></li>
+            <li><svg aria-hidden="true"><use href="#i-lock"/></svg><div><b>一个账号保管你的资料</b><span>云端账号统一保管衣橱、收藏、档案和 AI 权益；密码保存为加盐哈希。旧设备资料只在主动导入后上传。</span></div></li>
+            <li><svg aria-hidden="true"><use href="#i-backup"/></svg><div><b>随账号保存，也支持备份</b><span>云端衣橱在换设备后仍可登录读取；旧版尚未导入的本机资料会受清除浏览器数据影响，记得先导入或备份。</span></div></li>
           </ul>
         </div>
         <div class="facts reveal" aria-label="穿搭魔镜的几个数字">
@@ -558,10 +560,10 @@
         </div>
         <div class="faq-list reveal">
           <details open><summary>需要下载或安装什么吗？</summary><p>不需要安装任何 App。打开这个网页就能用，手机和电脑都可以。只有第一次使用自动识别时，浏览器会下载约 140 MB 的识别模型，之后留在浏览器缓存里，不用再下载；不想下载也可以手动填写。</p></details>
-          <details><summary>为什么要注册？账号存在哪里？</summary><p>注册是为了把你的衣橱和家人的分开。账号只建在这台设备的浏览器里，不需要手机号或邮箱，也不会上传；不登录时，可以用示例衣橱试遍所有功能。</p></details>
+          <details><summary>为什么要注册？账号存在哪里？</summary><p>每个账号拥有独立的云端衣橱、收藏、档案和 AI 权益。用账号和密码登录其他设备即可继续；旧版设备账号需先验证旧密码，再主动导入云端。</p></details>
           <details><summary>忘记密码怎么办？</summary><p>注册时网页会给你一个找回码，在登录页点「忘记密码」，用找回码就能重设密码。找回码丢了，可以在登录状态下到「个人档案 · 账号与安全」里换一个新的。</p></details>
-          <details><summary>我的衣服保存在哪里？</summary><p>保存在你这台设备的浏览器里。换一个浏览器、换一台设备，或清除这个网站的数据，看到的都是空衣橱；需要时先在「我的衣橱」里导出备份，再到新设备上登录后导入。</p></details>
-          <details><summary>我的照片会上传到网上吗？</summary><p>衣橱的抠图、识别在本机完成。主动勾选同意并使用 AI 试穿时，本次所选的本人照片和服装图会发送给云端图像服务；服务器不持久保存输入照片，服务商的数据处理政策仍适用。生成图需要登录本人云端账号查看，保存 7 天。</p></details>
+          <details><summary>我的衣服保存在哪里？</summary><p>云同步开通后，保存的资料归属于账号。换设备登录同一账号后刷新衣橱即可看到。旧版资料仍在原浏览器，可在「我的」验证旧密码后导入；也支持导出和导入备份。</p></details>
+          <details><summary>我的照片会上传到网上吗？</summary><p>抠图、识别在浏览器完成；点击保存衣物或档案后，照片会私密保存到当前云端账号。旧衣橱只在你主动导入后上传。使用 AI 试穿另需勾选同意，将本次所选照片发送给图像服务生成效果图。生成图保存 7 天，与衣橱照片分开保存。</p></details>
           <details><summary>需要付费吗？</summary><p>衣橱管理、识别、规则搭配、收藏和备份继续免费。真人 AI 效果图每个新云端账号免费 3 次，之后可用支付宝按次购买（0.5 元/次），或购买月卡 10 元、季卡 25 元、年卡 88.88 元，会员有效期内不限次、不自动续费。生成失败退回次数。</p></details>
           <details><summary>天气是自动获取的吗？</summary><p>目前不是。选择季节会先套用一个参考温度，再拖动滑块改成当天的实际温度即可；实际温度优先于季节名称。</p></details>
           <details><summary>一定要给每件衣服拍照吗？</summary><p>不用。可以只填写名称、类别、颜色和季节；没有照片的单品会显示成对应颜色的衣架，同样参与搭配。</p></details>
@@ -586,7 +588,7 @@
         <a class="cell cell-dark" href="#weather">先用示例衣橱试试</a>
       </div>
       <ol class="download-steps">
-        <li><b>01</b>注册一个本机账号</li>
+        <li><b>01</b>注册一个云端账号</li>
         <li><b>02</b>拍几件最常穿的衣服</li>
         <li><b>03</b>选好今天的温度和场合</li>
         <li><b>04</b>收藏喜欢的那一套</li>
@@ -611,7 +613,7 @@
         <a class="cell" href="./register.html">注册</a>
         <a class="cell" href="https://github.com/kakssjs/sister-yichu" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
-      <p class="footer-note">人物形象照、拼贴里的单品图和登录 / 注册页的背景照都是 AI 生成的风格示意，不是真实用户、在售商品或本人试穿效果；示例衣橱的单品照片来自 Unsplash（Unsplash License），只用来演示。自动识别使用开源模型 segformer_b2_clothes 与 CLIP（经 transformers.js 在你的浏览器里运行）。本机衣橱保存在浏览器里；云端 AI 账号、订单与权益由服务器保存。AI 试穿只在你主动同意后发送所选照片，生成图私密保存 7 天。</p>
+      <p class="footer-note">人物形象照、拼贴里的单品图和登录 / 注册页的背景照都是 AI 生成的风格示意，不是真实用户、在售商品或本人试穿效果；示例衣橱的单品照片来自 Unsplash（Unsplash License），只用来演示。自动识别使用开源模型 segformer_b2_clothes 与 CLIP（经 transformers.js 在你的浏览器里运行）。云端衣橱、收藏和档案归属于账号，照片私密保存；旧设备衣橱可主动导入，云同步未开通时仍留在原浏览器。AI 试穿只在你主动同意后发送所选照片，生成图私密保存 7 天。</p>
       <details class="footer-credits">
         <summary>示例单品照片署名</summary>
         <ul id="photoCredits"></ul>

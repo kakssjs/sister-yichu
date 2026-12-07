@@ -105,11 +105,11 @@
     renderMeRef();
     window.dispatchEvent(new Event('weave:updated'));
   }
-  doc.addEventListener('click',function(e){
+  doc.addEventListener('click',async function(e){
     if(e.target.closest('[data-open-profile]')){setView('profile');return;}
     var out=e.target.closest('[data-logout]');
     if(!out)return;
-    e.preventDefault();Store.logout();me=null;mine.forEach(release);mine=[];saved=[];source='sample';closetView='sample';
+    e.preventDefault();try{await Store.logout();}catch(error){toast(error.message,true);return;}me=null;mine.forEach(release);mine=[];saved=[];source='sample';closetView='sample';
     resetForm();refreshAll(false);renderAccountUi();closetNote('已退出登录');
     if(window.WeaveAppShell)window.WeaveAppShell.accountChanged();
   });
@@ -241,11 +241,12 @@
   function byCreated(a,b){return a.created-b.created;}
   function byNewest(a,b){return b.created-a.created;}
   /* 写进数据库的字段；src 是页面里临时生成的照片地址，不保存 */
-  function record(item){return {id:item.id,owner:item.owner,name:item.name,category:item.category,color:item.color,hex:item.hex,season:item.season,note:item.note||'',tags:item.tags||[],created:item.created,image:item.image||null,original:item.original||null};}
+  function record(item){return {id:item.id,owner:item.owner,_revision:item._revision,name:item.name,category:item.category,color:item.color,hex:item.hex,season:item.season,note:item.note||'',tags:item.tags||[],created:item.created,image:item.image||null,original:item.original||null};}
   function cleanItem(raw){
     if(!raw||typeof raw.id!=='string'||!raw.id)return null;
     var name=String(raw.name||'').trim().slice(0,40);if(!name)return null;
     var item={id:raw.id.slice(0,40),owner:typeof raw.owner==='string'?raw.owner:null,name:name,category:CATEGORIES.indexOf(raw.category)>=0?raw.category:'其他',color:String(raw.color||'').trim().slice(0,16),hex:/^#[0-9a-f]{6}$/i.test(raw.hex)?raw.hex.toLowerCase():'#d8d1c6',season:SEASONS.indexOf(raw.season)>=0?raw.season:'四季',note:String(raw.note||'').trim().slice(0,60),tags:Array.isArray(raw.tags)?raw.tags.slice(0,8).map(function(t){return String(t).slice(0,12);}):[],created:Number(raw.created)||Date.now(),image:raw.image instanceof Blob?raw.image:null,original:raw.original instanceof Blob?raw.original:null};
+    item._revision=raw._revision;
     if(item.image)item.src=URL.createObjectURL(item.image);
     return item;
   }
@@ -257,9 +258,10 @@
   /* 读当前账号的单品和收藏；没登录时我的衣橱为空 */
   function loadAccount(){
     return Store.currentPerson().then(function(person){
-      me=person;mine.forEach(release);mine=[];saved=[];
-      if(!me)return;
+      if(!person){me=null;mine.forEach(release);mine=[];saved=[];return;}
+      if(me&&me.id!==person.id){mine.forEach(release);mine=[];saved=[];me=person;resetForm();renderAccountUi();refreshAll(false);}
       return Promise.all([Store.all('items'),Store.all('looks')]).then(function(r){
+        me=person;mine.forEach(release);
         mine=r[0].filter(function(x){return x.owner===me.id;}).map(cleanItem).filter(Boolean).sort(byCreated);
         saved=r[1].filter(function(x){return x.owner===me.id;}).map(cleanLook).filter(Boolean).sort(byNewest);
       });
@@ -393,7 +395,7 @@
       return mod.modelsCached().then(function(cached){
         if(token!==photoToken)return;
         if(cached){runRecognition(file,token);return;}
-        setRecog('offer','自动识别：抠出白底单品图，填好名称、类别和季节。第一次要下载约 '+mod.DOWNLOAD_MB+' MB 识别模型（只需一次，照片不会上传）。');
+        setRecog('offer','自动识别：抠出白底单品图，填好名称、类别和季节。第一次要下载约 '+mod.DOWNLOAD_MB+' MB 识别模型（只需一次，识别过程不上传，保存后会同步到账号）。');
         f.recogStart.onclick=function(){runRecognition(file,token);};
         f.recogSkip.onclick=function(){recogDeclined=true;setRecog('');setStatus('好的，这次只用主色。刷新页面后再选照片，还可以选择自动识别。');};
       });
@@ -454,7 +456,8 @@
       if(pending){var cut=!!pending.cutout&&!pending.useRaw;item.image=cut?pending.cutout:pending.blob;item.original=cut?pending.blob:null;item.tags=pending.tags||[];}
       var wasEditing=!!editing,photo=pending;
       f.save.disabled=true;
-      Store.put('items',record(item)).then(function(){
+      Store.put('items',record(item)).then(function(stored){
+        if(stored)item._revision=stored._revision;
         if(photo){if(editing)release(editing);item.src=URL.createObjectURL(item.image);}
         var at=mine.findIndex(function(i){return i.id===item.id;});
         if(at>=0)mine[at]=item;else mine.push(item);
@@ -718,7 +721,7 @@
   function renderCounts(){if($('mineCount'))$('mineCount').textContent=mine.length;if($('savedCount'))$('savedCount').textContent=saved.length;window.dispatchEvent(new Event('weave:updated'));}
   function countText(list){var n=closetFilter==='全部'?list.length:list.filter(function(i){return i.category===closetFilter;}).length;return (closetFilter==='全部'?'共 ':closetFilter+' · ')+n+' 件';}
   function closetNote(text){var el=$('closetCount');if(!el)return;clearTimeout(closetNoteTimer);el.textContent=text;closetNoteTimer=setTimeout(function(){renderCloset(false);},2800);}
-  var loginPrompt='<a href="./login.html">登录</a>或<a href="./register.html">注册</a>一个本机账号后，';
+  var loginPrompt='<a href="./login.html">登录</a>或<a href="./register.html">注册</a>一个账号后，';
   function renderCloset(fade){
     if(!closetPanel)return;
     clearTimeout(closetNoteTimer);
@@ -907,7 +910,7 @@
         existing[0].concat(existing[1]).forEach(function(row){if(row&&row.owner!==owner)taken[row.id]=true;});
         function ownId(id,prefix){if(!taken[id])return id;var next=Store.newId(prefix);taken[next]=true;return next;}
         items=data.items.slice(0,2000).map(function(raw){
-          var copy=Object.assign({},raw);copy.image=typeof raw.image==='string'?dataUrlToBlob(raw.image):null;copy.original=typeof raw.original==='string'?dataUrlToBlob(raw.original):null;copy.owner=owner;
+          var copy=Object.assign({},raw);delete copy._revision;copy.image=typeof raw.image==='string'?dataUrlToBlob(raw.image):null;copy.original=typeof raw.original==='string'?dataUrlToBlob(raw.original):null;copy.owner=owner;
           var item=cleanItem(copy);if(!item)return null;
           var id=ownId(item.id,'u');if(id!==item.id){renamed[item.id]=id;item.id=id;}
           return item;
@@ -919,7 +922,7 @@
         }).filter(Boolean);
         /* 当前档案还是空的时候，顺便导入备份里的档案（不含密码） */
         var profileIn=data.profile&&data.profile.fields&&typeof data.profile.fields==='object'&&!Object.keys(me.profile||{}).length?data.profile:null;
-        return Promise.all(items.map(function(item){return Store.put('items',record(item));}).concat(looksIn.map(function(look){return Store.put('looks',look);}))).then(function(){
+        return Promise.all(items.map(function(item){return Store.put('items',record(item)).then(function(stored){if(stored)item._revision=stored._revision;});}).concat(looksIn.map(function(look){return Store.put('looks',look);}))).then(function(){
           if(profileIn){var face=typeof profileIn.face==='string'?dataUrlToBlob(profileIn.face):null;return Store.saveProfile(owner,cleanProfile(profileIn.fields),face).then(function(person){me=person;});}
         }).then(function(){return {looksIn:looksIn,profileIn:profileIn};});
       });
@@ -954,7 +957,8 @@
       category:CATEGORIES.indexOf(entry.category)>=0?entry.category:'其他',season:SEASONS.indexOf(entry.season)>=0?entry.season:'四季',
       color:String(entry.color||'').trim().slice(0,16),hex:/^#[0-9a-f]{6}$/.test(hex)?hex:'#d8d1c6',note:note,
       tags:(Array.isArray(entry.tags)?entry.tags:[]).slice(0,8).map(function(t){return String(t).slice(0,12);})};
-    return Store.put('items',record(item)).then(function(){
+    return Store.put('items',record(item)).then(function(stored){
+      if(stored)item._revision=stored._revision;
       mine.push(item);source='mine';closetView='mine';
       refreshAll(true);askPersist();
       toast('已加入'+me.nickname+'的衣橱：「'+name+'」，现在共 '+mine.length+' 件');
@@ -977,9 +981,14 @@
       closetView=me?(mine.length?'mine':closetView==='profile'?'profile':'sample'):(closetView==='saved'||closetView==='profile'?'sample':closetView);
       applyProfileStyle();renderAccountUi();refreshAll(false);
       if(window.WeaveAppShell)window.WeaveAppShell.accountChanged();
+      window.dispatchEvent(new Event('weave:synced'));
+    }).catch(function(error){
+      window.dispatchEvent(new CustomEvent('weave:sync-failed',{detail:error.message}));throw error;
     });
     return syncing;
   }
+  window.WeaveRefreshAccount=syncAccount;
+  window.addEventListener('weave:account-changed',function(){syncAccount().catch(function(error){toast(error.message,true);});});
 
   /* ---------- 首次渲染：先用示例衣橱，读到账号和它的衣橱后再切过去 ---------- */
   // App 外壳复用本机衣橱与现有事件处理，不复制账户或改写数据。
@@ -1006,7 +1015,7 @@
     return Store.isVolatile();
   }).then(function(volatile){
     if(volatile)setStatus('提示：这个浏览器现在不能长期保存数据（可能是无痕窗口），关闭页面后账号和衣橱都会清空；可以随时导出备份。',true);
-  }).catch(function(){setStatus('读取这台设备上的衣橱失败，请刷新页面再试。',true);});
+  }).catch(function(error){setStatus(esc(error.message||'读取衣橱失败，请联网后刷新重试。'),true);});
   window.addEventListener('storage',function(e){if(e.key===null||e.key===Store.SESSION_KEY)syncAccount().catch(function(){});});
 
   /* ---------- 页脚：示例单品照片署名（Unsplash License 不强制署名，这里仍逐张注明摄影师与原图链接） ---------- */

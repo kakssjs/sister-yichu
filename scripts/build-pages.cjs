@@ -8,7 +8,7 @@ const catalogPhotos=fs.readdirSync(path.join(root,'outfit-independent/public/cat
 // 网页版：主页、登录 / 注册页、本机账号与数据（store.js）、自动识别（recognize.js + 预先算好的款式向量），以及和完整 App 共用的搭配规则、识别规则
 // 和参考衣橱（目录数据 shopping-catalog-data.js、渲染 shopping-catalog.js、单品主色 look-reference.js、复制淘宝链接 shopping.js）。
 const files=['index.html','login.html','register.html','download.html','manifest.webmanifest','app-sw.js',
-  ...['home.css','home.js','app-shell.css','app-shell.js','billing.css','billing.js','download.css','download.js','store.js','account.js','recognize.js','clip-type-vectors.json'].map(n=>'homepage/'+n),
+  ...['home.css','home.js','app-shell.css','app-shell.js','cloud-account-ui.js','billing.css','billing.js','download.css','download.js','local-store.js','store.js','account.js','recognize.js','clip-type-vectors.json'].map(n=>'homepage/'+n),
   ...photos,
   ...['icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','style-guide.js','outfit-plan.js','garment-rules.js','shopping.js','look-reference.js','shopping-catalog-data.js','shopping-catalog.js'].map(n=>'outfit-independent/public/'+n),
   ...catalogPhotos];
