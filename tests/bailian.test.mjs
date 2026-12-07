@@ -11,14 +11,38 @@ import { onRequest } from '../functions/api/[[path]].js';
 const origin = 'https://weave-fit-web.pages.dev';
 const png = new Uint8Array(640 * 1024); png.set([137,80,78,71,13,10,26,10]); png[600000] = 123;
 const result = () => Response.json({ output: { choices: [{ message: { content: [{ image: 'data:image/png;base64,' + Buffer.from(png).toString('base64') }] } }] } });
-function formRequest(key = crypto.randomUUID(), count = 1) {
+function formRequest(key = crypto.randomUUID(), count = 1, view) {
   const form = new FormData(), blob = new Blob([png.slice(0, 48)], { type: 'image/png' });
   form.set('person', blob, 'person.png');
   for (let i = 0; i < count; i++) form.append('garment', blob, 'garment-' + i + '.png');
   form.set('consent', 'yes'); form.set('outfit', '白衬衫与外套');
+  if (view !== undefined) form.set('view', view);
   return new Request(origin + '/api/generate', { method: 'POST', headers: { 'Idempotency-Key': key }, body: form });
 }
 const environment = () => ({ DB: database(), IMAGE_PROVIDER: 'bailian', IMAGE_API_KEY: 'synthetic-bailian-secret', IMAGE_STORAGE: 'd1', IMAGE_MODEL: 'qwen-image-2.1-turbo' });
+
+test('default and selected angles reach the provider while identity comes only from the person photo', async () => {
+  for (const [view, expected] of [[undefined, '正面全身'], ['front', '正面全身'], ['side', '侧面全身'], ['back', '背面全身']]) {
+    const env = environment(), owner = user(env.DB);
+    const response = await generate(formRequest(crypto.randomUUID(), 1, view), env, owner, async (url, options) => {
+      const content = JSON.parse(options.body).input.messages[0].content, prompt = content.at(-1).text;
+      assert.ok(prompt.includes('拍摄角度：' + expected));
+      assert.ok(prompt.includes('第一张是用户本人照片，是唯一的人物身份与面部参考'));
+      assert.ok(prompt.includes('禁止使用服装参考图中模特的脸'));
+      assert.ok(prompt.includes('不裁切头部或脚部'));
+      if (view === 'back') assert.ok(prompt.includes('不展示正脸'));
+      return result();
+    });
+    assert.equal((await response.json()).generation.status, 'succeeded');
+  }
+});
+
+test('invalid angles are rejected before a provider call or a free attempt is charged', async () => {
+  const env = environment(), owner = user(env.DB);
+  for (const view of ['diagonal', '', '__proto__']) await assert.rejects(generate(formRequest(crypto.randomUUID(), 1, view), env, owner, () => { assert.fail('must not call provider'); }), { status: 400 });
+  assert.equal((await first(env.DB, 'SELECT * FROM users')).free_used, 0);
+  assert.equal(env.DB.sqlite.prepare('SELECT count(*) AS n FROM generations').get().n, 0);
+});
 
 test('Bailian sends the person first and all five garments, stores chunked private output, and deduplicates retries', async () => {
   const env = environment(), owner = user(env.DB); let calls = 0;

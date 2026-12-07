@@ -499,10 +499,19 @@
           <form id="tryonForm" class="cloud-form ai-upload">
             <h3>生成我的真人效果图</h3>
             <label>1. 本人照片<input name="person" type="file" accept="image/jpeg,image/png,image/webp" required></label>
-            <small>建议清晰、无遮挡的成年本人全身照。支持 JPG、PNG、WebP，照片会在本机压缩后上传。</small>
+            <small>建议上传面部清晰、无遮挡的成年本人正面全身照，人物面貌以这张照片为参考。支持 JPG、PNG、WebP，照片会在本机压缩后上传。</small>
             <label>2. 衣服参考图（1–5 张）<input name="garments" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
             <button type="button" class="button ghost" id="useCurrentOutfit">使用「看天穿衣」的当前搭配</button>
             <p id="outfitSelection" class="fine-print">可从当前搭配取图，也可以手动上传衣服照片。</p>
+            <fieldset class="tryon-angles" id="tryonAngles">
+              <legend>生成角度</legend>
+              <div class="tryon-angle-options">
+                <label class="tryon-angle-choice"><input type="radio" name="view" value="front" checked><span><b>正面</b><small>默认 · 面对镜头</small></span></label>
+                <label class="tryon-angle-choice"><input type="radio" name="view" value="side"><span><b>侧面</b><small>看侧身轮廓</small></span></label>
+                <label class="tryon-angle-choice"><input type="radio" name="view" value="back"><span><b>背面</b><small>看衣服背面</small></span></label>
+              </div>
+              <p class="fine-print">每次按所选角度生成 1 张全身图，人物面貌参考本人照片；背面图不展示正脸。</p>
+            </fieldset>
             <label>穿搭说明<textarea name="outfit" rows="3" maxlength="1000" placeholder="例如：白色衬衫配直筒牛仔裤，保留衣服的颜色与版型"></textarea></label>
             <label class="ai-consent"><input type="checkbox" name="consent" required><span>我已成年，使用的是本人或已获授权的照片；同意将本次照片和搭配描述发送给 <span id="imageServiceName">AI 图像服务</span>生成效果图。生成图私密保存 7 天，请及时下载。</span></label>
             <p class="fine-print">AI 效果仅供参考，不保证实际尺码与合身度。点击生成后消耗 1 次，会员有效期内不限次；每个账号同时生成 1 张。</p>

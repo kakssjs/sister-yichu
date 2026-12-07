@@ -32,6 +32,7 @@
     authForm.querySelectorAll('button[type=submit]').forEach(function (button) { button.disabled = !service.accountsReady; });
     $('tryonGenerate').disabled = !service.imagesReady || generating || state.generations.some(function (g) { return g.status === 'pending'; });
     $('tryonGenerate').textContent = generating ? '正在生成，请耐心等待…' : '生成真人穿搭图';
+    if ($('tryonAngles')) $('tryonAngles').disabled = generating;
     renderHistory();
   }
   function button(text, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', fn); return b; }
@@ -159,6 +160,7 @@
   tryonForm.addEventListener('submit', async function (event) {
     event.preventDefault(); if (needLogin() || generating) return;
     if (!user.member && user.freeRemaining < 1 && user.credits < 1) { message('tryonStatus', '次数已用完，请在下方用支付宝购买。'); return; }
+    var chosenView = tryonForm.elements.view?.value || 'front';
     generating = true; polls = 0; render(); message('tryonStatus', '正在准备照片，随后开始生成，请保持页面打开…');
     var userAtStart = user.username;
     try {
@@ -169,7 +171,8 @@
       var form = new FormData(); form.append('person', await compress(tryonForm.elements.person.files[0]), 'person.jpg');
       garments.forEach(function (blob, i) { form.append('garment', blob, 'garment-' + i + '.jpg'); });
       form.set('outfit', tryonForm.elements.outfit.value); form.set('context', selectionContext); form.set('consent', tryonForm.elements.consent.checked ? 'yes' : 'no');
-      message('tryonStatus', 'AI 正在生成你的真人穿搭图，通常需要几分钟，请勿重复点击。');
+      form.set('view', chosenView);
+      message('tryonStatus', 'AI 正在生成你的' + ({ front: '正面', side: '侧面', back: '背面' }[chosenView] || '正面') + '全身穿搭图，通常需要几分钟，请勿重复点击。');
       var data = await api('/api/generate', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Weave-Account': userAtStart }, body: form });
       if (user?.username === userAtStart) {
         if (data.generation.status === 'succeeded') { showImage(data.generation); message('tryonStatus', '效果图已生成，请及时下载。AI 效果仅供参考。'); }

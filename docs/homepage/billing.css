@@ -8,11 +8,22 @@
 .cloud-account p{margin:12px 0;color:#555847}
 .cloud-form{display:flex;flex-direction:column;gap:16px}
 .cloud-form label:not(.ai-consent){display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:600}
-.cloud-form input:not([type=checkbox]),.cloud-form textarea{box-sizing:border-box;width:100%;min-height:46px;padding:12px;border:1px solid #b3b4a1;background:#fffdf7;color:#292b22;font:inherit;border-radius:0}
+.cloud-form input:not([type=checkbox]):not([type=radio]),.cloud-form textarea{box-sizing:border-box;width:100%;min-height:46px;padding:12px;border:1px solid #b3b4a1;background:#fffdf7;color:#292b22;font:inherit;border-radius:0}
 .cloud-form input[type=file]{font-size:13px;padding:10px}
 .ai-workspace{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin:38px 0 70px}
 .ai-consent{display:flex;align-items:flex-start;gap:12px;font-size:13px;line-height:1.7;font-weight:400}
 .ai-consent input{flex-shrink:0;margin-top:5px;width:18px;height:18px;accent-color:#575234}
+.tryon-angles{border:0;padding:0;margin:0;min-width:0}
+.tryon-angles legend{padding:0;margin-bottom:10px;font-size:14px;font-weight:600}
+.tryon-angle-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cloud-form .tryon-angle-choice{position:relative;display:block;cursor:pointer;min-width:0}
+.cloud-form .tryon-angles .tryon-angle-choice input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;margin:0;border:0}
+.tryon-angle-choice>span{display:flex;flex-direction:column;gap:5px;align-items:center;justify-content:center;border:1px solid #b3b4a1;border-radius:10px;padding:13px 6px;background:#fffdf7;color:#292b22;text-align:center;transition:background .15s,color .15s,border-color .15s}
+.tryon-angle-choice b{font-size:14px}.tryon-angle-choice small{font-size:11px;font-weight:400;line-height:1.5}
+.tryon-angle-choice input:checked+span{background:#575234;border-color:#575234;color:#fffdf7}
+.tryon-angle-choice input:focus-visible+span{outline:3px solid #776c2e;outline-offset:3px}
+.tryon-angles:disabled .tryon-angle-options{opacity:.6}.tryon-angles:disabled label{cursor:wait}
+.tryon-angles>p{margin:10px 0 0}
 .ai-preview{background:#e6e2d7;min-height:500px;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center}
 #tryonPlaceholder{max-width:280px;color:#64664f}
 #tryonPlaceholder>span{display:block;font-size:12px;letter-spacing:.22em;margin-bottom:30px}
