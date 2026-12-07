@@ -10,7 +10,11 @@
 
 > **English summary** — Weave Fit is a local-first digital wardrobe. Photograph your clothes, let on-device models fill in name, category, colour and season, then build outfits by temperature-aware rules or by swiping three rows (tops, bottoms, shoes) yourself. The full App runs on your own computer with Node.js 24 and SQLite; text AI, try-on images and Taobao product cards are optional add-ons you configure locally. The repository root is also a browser-only web version with local accounts, in-browser recognition (the same models and rules via transformers.js), profiles, posters and backups — everything stays in the visitor's browser.
 
-仓库根目录的 [index.html](index.html) 是打开就能用的网页版：不用下载或安装任何 App，手机和电脑都能用。版式复刻 ALP1NE 提示词网站（首屏随滚动换装、白色方角胶囊顶栏、橄榄色宣言区与视差拼贴、滚动展开的全屏风格卡），往下是完整的衣橱功能：
+仓库根目录的 [index.html](index.html) 是打开就能用的 App 风格网页版，手机和电脑都能用。手机底部有「今日、衣橱、灵感、AI 试穿、我的」五个入口，电脑使用侧栏，并提供独立搭配工作台。原有 5 张首页人物照保留为手动轮播，4 张风格照片保留为灵感卡片；每张风格图都能直接进入搭配。衣橱、收藏和本机账号继续复用原有数据，不需要迁移。
+
+支持通过浏览器添加到桌面，以独立窗口打开。Service Worker 只缓存明确列出的公开页面资源及参考照片；首次联网访问后，可离线使用已加载的本机衣橱功能。云端账号、订单、支付和私密生成图不缓存，AI 与支付仍需联网。图片署名可在「我的 → 隐私与数据」查看。
+
+网页版功能包括：
 
 - **本机账号**：[register.html](register.html) / [login.html](login.html) 两个页面（全屏人物照背景，与首屏同一套版式）。一家人各注册一个，衣橱、收藏和个人档案互不打扰；账号只建在这台设备的浏览器里，不需要手机号或邮箱。注册时给出一次性的找回码，忘记密码时用它重设。没登录时可以用示例衣橱试遍所有功能，保存才需要账号。
 - **拍照入橱**：在浏览器里运行与完整 App 相同的两个模型（SegFormer 衣物分割 + CLIP 款式识别，版本固定）和同一份识别规则，抠出白底单品图并填好名称、类别、季节和主色，可改回原图保存。第一次使用要征得访客同意后下载约 140 MB 模型，之后留在浏览器缓存里；照片不上传。
@@ -19,7 +23,7 @@
 - **参考衣橱**：和完整 App 同一份电商参考目录（134 件，`shopping-catalog.js` 与 `shopping-catalog-data.js` 两边共用），按类别筛选、搜品牌 / 风格 / 价位，点开详情复制淘宝链接（是淘宝搜索页，不需要任何接口）；登录后可以加入自己的衣橱，同一件不会重复加入。每件都配了 Unsplash 免费图库里真人穿着同款式、同颜色的参考照片（`outfit-independent/public/catalog-photos/`，详情里注明摄影师，不是该商品实拍）；找不到这样照片的单品不收录。
 - **账号与安全**：修改密码、换一个新的找回码、删除账号（连同数据）、退出。
 
-账号、单品、收藏和档案都保存在访客浏览器的 IndexedDB 里，本站不接收任何数据；密码和找回码只以 PBKDF2 加盐哈希保存，用来区分家人、防止误操作，数据本身没有加密。文字 AI、本人试穿图和淘宝真实商品卡需要密钥和后台，网页版暂不提供（「待补」单品仍可直接去淘宝搜索）。人物形象照、拼贴单品图和登录 / 注册页背景是 AI 生成的风格示意；示例衣橱的 18 件单品是 Unsplash 上的真实服装照片（Unsplash License），页脚逐张注明摄影师和原图链接。
+本机账号、单品、收藏和档案保存在访客浏览器的 IndexedDB 里，不会自动上传；本机密码和找回码只以 PBKDF2 加盐哈希保存，用来区分家人、防止误操作，衣橱数据本身没有加密。云端真人 AI 试穿与支付宝购买需按 [PAYMENTS.md](PAYMENTS.md) 配置服务后启用。文字 AI 与淘宝真实商品卡仍需独立后台；「待补」单品可直接去淘宝搜索。人物形象照、拼贴单品图和登录 / 注册页背景是 AI 生成的风格示意；示例衣橱的 18 件单品是 Unsplash 上的真实服装照片（Unsplash License），「隐私与数据」逐张注明摄影师和原图链接。
 
 ## 功能一览
 
@@ -43,12 +47,15 @@ download.html           下载页：想在自己电脑上运行完整 App 的人
 homepage/               网页版代码与照片：
   home.css                样式（主页与登录 / 注册页共用）
   home.js                 主页交互：滚动画面、拍照入橱、看天穿衣、自己滑着搭、衣橱、个人档案、参考图、备份
+  app-shell.css/js        App 页面导航、照片轮播、首页概览、桌面与手机布局
   store.js                本机数据与本机账号（IndexedDB，主页与登录 / 注册页共用）
   account.js              登录 / 注册页的交互
   recognize.js            浏览器内自动识别（按需加载 transformers.js 与模型）
   clip-type-vectors.json  预先算好的 44 个款式文字向量（由 export-type-vectors.cjs 生成）
   photos/                 示例单品、人物形象照、拼贴单品图、登录 / 注册页背景
 docs/                   GitHub Pages 发布目录（由 scripts/build-pages.cjs 生成）
+manifest.webmanifest     浏览器安装名称、图标和快捷入口
+app-sw.js                公开资源缓存；不缓存 API 或私密生成图
 scripts/build-pages.cjs 把网页版及其依赖同步到 docs/
 outfit-independent/     完整 App：前端 public/、Node.js 后台、脚本 scripts/、测试 test/
 WORKFLOW.md             用户流程、业务流程与开发/发布流程

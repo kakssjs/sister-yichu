@@ -10,14 +10,14 @@
   root.classList.add('js-ready');
   /* 字体样式表先按打印样式加载（不阻塞首屏），脚本就绪后再启用：本页的内容安全策略不允许内联事件 */
   doc.querySelectorAll('link[data-font]').forEach(function(link){link.media='all';});
-  var Planner=window.OutfitPlanner,Rules=window.GarmentRules,Store=window.WeaveStore;
+  var Planner=window.OutfitPlanner,Rules=window.GarmentRules,Store=window.WeaveStore,appMode=doc.body.classList.contains('weave-app');
   var motionQuery=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
   function reduced(){return !!motionQuery.matches;}
   function $(id){return doc.getElementById(id);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function animate(el,frames,options){return el&&!reduced()&&typeof el.animate==='function'?el.animate(frames,options):null;}
   function icon(id){return '<svg aria-hidden="true"><use href="#'+id+'"/></svg>';}
-  function scrollToEl(el){if(el)el.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'});}
+  function scrollToEl(el){if(el){if(window.WeaveAppShell){window.WeaveAppShell.reveal(el);return;}el.scrollIntoView({behavior:reduced()?'auto':'smooth',block:'start'});}}
   var ease='cubic-bezier(.2,.75,.2,1)';
 
   /* 示例衣橱：没登录或还没添加自己的衣服时，看天穿衣、自己滑着搭和衣橱都用这一份。季节取值与完整 App 的单品表单一致。
@@ -103,6 +103,7 @@
     doc.querySelectorAll('[data-member-name]').forEach(function(el){el.textContent=me?me.nickname:'';});
     if(formGate)formGate.hidden=!!me;
     renderMeRef();
+    window.dispatchEvent(new Event('weave:updated'));
   }
   doc.addEventListener('click',function(e){
     if(e.target.closest('[data-open-profile]')){setView('profile');return;}
@@ -110,6 +111,7 @@
     if(!out)return;
     e.preventDefault();Store.logout();me=null;mine.forEach(release);mine=[];saved=[];source='sample';closetView='sample';
     resetForm();refreshAll(false);renderAccountUi();closetNote('已退出登录');
+    if(window.WeaveAppShell)window.WeaveAppShell.accountChanged();
   });
 
   /* ---------- 滚动驱动的画面（提示词里的 ALP1NE 效果）：首屏换装、底部标题、视差拼贴、风格卡展开与切换 ----------
@@ -135,6 +137,7 @@
   var view={h:1,hero:1,looksTop:0},cur={frame:0,title:0,reveal:0,card:0},shownFrame=-1,shownCard=-1,heroHidden=false,ticking=false,symbolTimer=null;
 
   function measure(){
+    if(appMode)return;
     var y=window.scrollY;
     var stage=looks?looks.querySelector('.looks-stage'):null;
     view.h=(stage&&stage.clientHeight)||window.innerHeight||1;
@@ -149,7 +152,7 @@
     if(looks)view.looksTop=looks.getBoundingClientRect().top+y;
     kick();
   }
-  function kick(){if(!ticking){ticking=true;requestAnimationFrame(tick);}}
+  function kick(){if(appMode)return;if(!ticking){ticking=true;requestAnimationFrame(tick);}}
   function showCard(i){
     var card=looksCards[i],style=card?card.dataset.style:'';
     if(looksCta&&style){looksCta.dataset.style=style;looksCta.textContent='按「'+style+'」风格搭一套 ⟶';}
@@ -218,6 +221,7 @@
   /* 停止滚动时如果停在两张风格卡之间（画面里还露着上一张的一条），就平滑滚到最近一张卡的停留区；展开窗口的阶段不处理 */
   var snapTimer=null;
   function settleLooks(){
+    if(appMode)return;
     if(!looks||looksCards.length<2||window.matchMedia('(pointer: coarse)').matches)return;
     var raw=(window.scrollY-view.looksTop-REVEAL_PX)/CARD_PX,near=Math.round(raw);
     if(raw<0||raw>looksCards.length-1||Math.abs(raw-near)<=.2)return;
@@ -504,6 +508,7 @@
     $('wTips').innerHTML=tips.join('');
     currentPlan=plan;
     renderMixCheck();
+    window.dispatchEvent(new Event('weave:updated'));
   }
   if(tempRange){
     tempRange.addEventListener('input',function(){
@@ -710,7 +715,7 @@
   /* ---------- 04 我的衣橱：我的衣橱 / 示例衣橱 / 搭配收藏 / 个人档案；选哪个衣橱，看天穿衣和自己滑着搭就用哪个 ---------- */
   var closetView='sample',closetFilter='全部',closetNoteTimer=null;
   var closetPanel=$('closetPanel'),closetChips=$('closetChips'),closetGrid=$('closetGrid'),savedList=$('savedList'),closetEmpty=$('closetEmpty'),profilePane=$('profilePane');
-  function renderCounts(){if($('mineCount'))$('mineCount').textContent=mine.length;if($('savedCount'))$('savedCount').textContent=saved.length;}
+  function renderCounts(){if($('mineCount'))$('mineCount').textContent=mine.length;if($('savedCount'))$('savedCount').textContent=saved.length;window.dispatchEvent(new Event('weave:updated'));}
   function countText(list){var n=closetFilter==='全部'?list.length:list.filter(function(i){return i.category===closetFilter;}).length;return (closetFilter==='全部'?'共 ':closetFilter+' · ')+n+' 件';}
   function closetNote(text){var el=$('closetCount');if(!el)return;clearTimeout(closetNoteTimer);el.textContent=text;closetNoteTimer=setTimeout(function(){renderCloset(false);},2800);}
   var loginPrompt='<a href="./login.html">登录</a>或<a href="./register.html">注册</a>一个本机账号后，';
@@ -971,11 +976,21 @@
       source=mine.length?'mine':'sample';
       closetView=me?(mine.length?'mine':closetView==='profile'?'profile':'sample'):(closetView==='saved'||closetView==='profile'?'sample':closetView);
       applyProfileStyle();renderAccountUi();refreshAll(false);
+      if(window.WeaveAppShell)window.WeaveAppShell.accountChanged();
     });
     return syncing;
   }
 
   /* ---------- 首次渲染：先用示例衣橱，读到账号和它的衣橱后再切过去 ---------- */
+  // App 外壳复用本机衣橱与现有事件处理，不复制账户或改写数据。
+  window.WeaveAppBridge={
+    snapshot:function(){return {person:me?{nickname:me.nickname,styles:me.profile&&me.profile.styles||[]}:null,
+      itemCount:mine.length,savedCount:saved.length,source:source,sourceName:sourceName(),
+      climate:Object.assign({},wState),items:mine.slice(-8).reverse().map(function(i){return {name:i.name,category:i.category,src:i.src||null,hex:i.hex};}),
+      plan:currentPlan?currentPlan.items.map(function(e){return find(e.id);}).filter(Boolean).map(function(i){return {name:i.name,category:i.category,src:i.src||(i.photo?photoUrl(i):null),hex:i.hex};}):[]};},
+    setView:setView,useStyle:useStyle,
+    layout:function(){rows.forEach(function(row){scrollRow(row,false);});}
+  };
   // 只在用户主动选择后，AI 面板才读取当前搭配；不自动上传本机照片。
   window.WeaveTryonSelection=function(){
     return {context:wState.temperature+'°C · '+wState.weather+' · '+wState.style+' · '+wState.occasion,

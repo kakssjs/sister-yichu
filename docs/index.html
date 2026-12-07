@@ -3,8 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#575234">
+  <meta name="theme-color" content="#f7f8f4">
   <meta name="color-scheme" content="light">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./outfit-independent/public/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <!-- 只允许本站脚本和固定版本的识别库（jsDelivr）；识别模型从 Hugging Face 或国内镜像下载，WebAssembly 需要 wasm-unsafe-eval -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="description" content="穿搭魔镜 Weave Fit：打开网页就能用的数字衣橱。拍照自动抠图识别，按温度、天气和场合从你已有的衣服里搭出一整套，也能三行滑动自己搭。不用下载安装，账号和衣橱只保存在你自己的浏览器里。">
@@ -19,6 +23,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&display=swap" media="print" data-font>
   <link rel="stylesheet" href="./homepage/home.css">
   <link rel="stylesheet" href="./homepage/billing.css">
+  <link rel="stylesheet" href="./homepage/app-shell.css">
   <script src="./outfit-independent/public/style-guide.js" defer></script>
   <script src="./outfit-independent/public/outfit-plan.js" defer></script>
   <script src="./outfit-independent/public/garment-rules.js" defer></script>
@@ -30,6 +35,7 @@
   <script src="./homepage/store.js" defer></script>
   <script src="./homepage/home.js" defer></script>
   <script src="./homepage/billing.js" defer></script>
+  <script src="./homepage/app-shell.js" defer></script>
 
 <style>
 .hero-spacer{position:relative;z-index:18;padding:0 0 40px;pointer-events:none}
@@ -60,7 +66,7 @@
 }
 </style>
 </head>
-<body>
+<body class="weave-app">
   <a class="skip" href="#main">跳到主要内容</a>
   <svg class="sprite" aria-hidden="true" focusable="false">
     <symbol id="i-hanger" viewBox="0 0 512 512"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="30" d="M275.9 185.5A23 23 0 1 1 275.9 162.5M256 197v36M256 233 131 317h250L256 233"/><path stroke-width="18" d="M389 113v56M361 141h56"/></g></symbol>
