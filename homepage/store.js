@@ -88,7 +88,7 @@ async function saveProfile(id,profile,face,nickname){
   if(!(await ready()).wardrobeReady)return Local.saveProfile(id,profile,face,nickname);
   own(id);const old=records.profile.get('me');
   const row=await put('profile',{id:'me',owner:id,_revision:old?._revision||0,nickname:nickname===undefined?person.nickname:nickname,profile,face});
-  person={...person,nickname:row.nickname||identity.username,profile:row.profile,face:row.face||null};return person;
+  person={...person,nickname:row.nickname||identity.username,profile:row.profile,face:row.face||null};root.dispatchEvent(new Event('weave:profile-changed'));return person;
 }
 async function changePassword(id,password,next){if(!(await ready()).wardrobeReady)return Local.changePassword(id,password,next);own(id);await post('/api/account/password',{password,next});signal();}
 async function renewRecoveryCode(id,password){if(!(await ready()).wardrobeReady)return Local.renewRecoveryCode(id,password);own(id);return (await post('/api/account/recovery',{password})).recoveryCode;}

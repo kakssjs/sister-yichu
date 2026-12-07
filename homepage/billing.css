@@ -24,6 +24,8 @@
 .tryon-angle-choice input:focus-visible+span{outline:3px solid #776c2e;outline-offset:3px}
 .tryon-angles:disabled .tryon-angle-options{opacity:.6}.tryon-angles:disabled label{cursor:wait}
 .tryon-angles>p{margin:10px 0 0}
+.tryon-profile-card{padding:14px;border:1px solid #d4d7c8;border-radius:10px;background:#eef0e7}
+.tryon-profile-card p{margin:10px 0 6px}.tryon-profile-card>a{text-underline-offset:3px}
 .ai-preview{background:#e6e2d7;min-height:500px;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center}
 #tryonPlaceholder{max-width:280px;color:#64664f}
 #tryonPlaceholder>span{display:block;font-size:12px;letter-spacing:.22em;margin-bottom:30px}

@@ -4,6 +4,7 @@ import { configured, createOrder, getOrder, notify } from '../../server/alipay.m
 import { generate, image, expirePending, publicGeneration } from '../../server/images.mjs';
 import {listWardrobe,getWardrobe,putWardrobe,deleteWardrobe,wardrobePhoto} from '../../server/wardrobe.mjs';
 import {wardrobeStorage,imageStorageReady} from '../../server/photo-storage.mjs';
+import { savedTryonProfile } from '../../server/tryon-profile.mjs';
 
 export async function onRequest({ request, env }) {
   const path = new URL(request.url).pathname.replace(/\/$/, ''), method = request.method;
@@ -41,7 +42,7 @@ export async function onRequest({ request, env }) {
       user = await first(env.DB, 'SELECT * FROM users WHERE id=?', user.id);
       const orders = await statement(env.DB, 'SELECT id,plan,amount_fen AS amountFen,status,created_at AS createdAt FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 15', user.id).all();
       const generations = await statement(env.DB, 'SELECT * FROM generations WHERE user_id=? ORDER BY created_at DESC LIMIT 12', user.id).all();
-      return json({ user: entitlement(user), orders: orders.results, generations: generations.results.map(publicGeneration) });
+      return json({ user: entitlement(user), orders: orders.results, generations: generations.results.map(publicGeneration), tryonProfile: await savedTryonProfile(env, user.id) });
     }
     if (path === '/api/orders' && method === 'POST') return await createOrder(request, env, await currentUser(request, env));
     const orderId = path.match(/^\/api\/orders\/(WF[a-f0-9]{32})$/)?.[1];

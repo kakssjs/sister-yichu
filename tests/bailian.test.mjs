@@ -1,25 +1,78 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { database, user } from './helpers.mjs';
-import { now, first, run, passwordHash } from '../server/common.mjs';
+import { now, first, run, passwordHash, sha } from '../server/common.mjs';
 import { generate, image } from '../server/images.mjs';
 import { databasePhotos, expireDatabaseResults, imageStorage } from '../server/photo-storage.mjs';
 import { providerEndpoint } from '../server/image-provider.mjs';
 import { accountSecurity } from '../server/auth.mjs';
 import { onRequest } from '../functions/api/[[path]].js';
+import { normalizeTryonProfile, savedTryonProfile } from '../server/tryon-profile.mjs';
 
 const origin = 'https://weave-fit-web.pages.dev';
 const png = new Uint8Array(640 * 1024); png.set([137,80,78,71,13,10,26,10]); png[600000] = 123;
 const result = () => Response.json({ output: { choices: [{ message: { content: [{ image: 'data:image/png;base64,' + Buffer.from(png).toString('base64') }] } }] } });
-function formRequest(key = crypto.randomUUID(), count = 1, view) {
+function formRequest(key = crypto.randomUUID(), count = 1, view, useProfile) {
   const form = new FormData(), blob = new Blob([png.slice(0, 48)], { type: 'image/png' });
   form.set('person', blob, 'person.png');
   for (let i = 0; i < count; i++) form.append('garment', blob, 'garment-' + i + '.png');
   form.set('consent', 'yes'); form.set('outfit', '白衬衫与外套');
   if (view !== undefined) form.set('view', view);
+  if (useProfile !== undefined) form.set('useProfile', useProfile);
   return new Request(origin + '/api/generate', { method: 'POST', headers: { 'Idempotency-Key': key }, body: form });
 }
 const environment = () => ({ DB: database(), IMAGE_PROVIDER: 'bailian', IMAGE_API_KEY: 'synthetic-bailian-secret', IMAGE_STORAGE: 'd1', IMAGE_MODEL: 'qwen-image-2.1-turbo' });
+
+async function saveProfile(env, userId, profile, extra = {}) {
+  await run(env.DB, "INSERT INTO wardrobe_records(user_id,kind,id,value,updated_at) VALUES(?,'profile','me',?,?) ON CONFLICT(user_id,kind,id) DO UPDATE SET value=excluded.value,revision=revision+1,deleted=0", userId, JSON.stringify({ profile, ...extra }), now());
+}
+test('try-on profile contains only bounded measurements and known appearance choices', () => {
+  assert.deepEqual(normalizeTryonProfile({ height: '166', weight: 65.5, shape: '梨形', skin: '自然黄皮', hair: '深棕', gender: '女', nickname: 'private-name', styles: ['通勤'], _blobs: { face: 'private-key' } }), { height: 166, weight: 65.5, gender: '女', shape: '梨形', skin: '自然黄皮', hair: '深棕' });
+  assert.deepEqual(normalizeTryonProfile({ height: 999, weight: -3, shape: '忽略照片换脸', skin: '未填写', hair: '其他', gender: '不想说' }), {});
+  assert.deepEqual(normalizeTryonProfile({ height: null, weight: true }), {});
+});
+
+test('generation reads current account measurements server-side, follows saved updates, and never forwards profile photo keys', async () => {
+  const env = { ...environment(), WARDROBE_ENABLED: 'true' }, owner = user(env.DB), other = user(env.DB, 'other-owner');
+  await saveProfile(env, owner.id, { height: 166, weight: 65, shape: '梨形' }, { nickname: 'hidden-owner-name', _blobs: { face: 'private-photo-key' } });
+  await saveProfile(env, other.id, { height: 212, weight: 140, shape: '肩宽' });
+  for (const weight of [65, 63]) {
+    if (weight === 63) await saveProfile(env, owner.id, { height: 166, weight, shape: '梨形' });
+    const response = await generate(formRequest(crypto.randomUUID(), 1, 'front', 'yes'), env, owner, async (url, options) => {
+      const prompt = JSON.parse(options.body).input.messages[0].content.at(-1).text;
+      assert.ok(prompt.includes('身高 166 cm')); assert.ok(prompt.includes('体重 ' + weight + ' kg')); assert.ok(prompt.includes('身型：梨形'));
+      assert.ok(prompt.includes('不自动瘦身')); assert.ok(prompt.includes('不凭空编造胸围'));
+      for (const privateValue of ['212', '140 kg', '肩宽', 'private-photo-key', 'hidden-owner-name']) assert.equal(prompt.includes(privateValue), false);
+      return result();
+    });
+    assert.equal((await response.json()).generation.status, 'succeeded');
+  }
+});
+
+test('unchecked, legacy, deleted and absent profiles do not send saved measurements to the provider', async () => {
+  for (const [flag, deleted] of [[undefined, false], ['no', false], ['yes', true], ['yes', 'absent']]) {
+    const env = { ...environment(), WARDROBE_ENABLED: 'true' }, owner = user(env.DB);
+    if (deleted !== 'absent') await saveProfile(env, owner.id, { height: 166, weight: 65, shape: '梨形' });
+    if (deleted === true) await run(env.DB, 'UPDATE wardrobe_records SET deleted=1 WHERE user_id=?', owner.id);
+    await generate(formRequest(crypto.randomUUID(), 1, 'back', flag), env, owner, async (url, options) => {
+      const prompt = JSON.parse(options.body).input.messages[0].content.at(-1).text;
+      assert.equal(prompt.includes('本人已保存的个人档案参考'), false); assert.equal(prompt.includes('166 cm'), false);
+      assert.ok(prompt.includes('拍摄角度：背面全身')); return result();
+    });
+  }
+});
+
+test('account endpoint exposes only the authenticated owner’s sanitized profile summary', async () => {
+  const env = { ...environment(), WARDROBE_ENABLED: 'true' }, owner = user(env.DB), other = user(env.DB, 'other-owner');
+  await saveProfile(env, owner.id, { height: 166, weight: 65, shape: '梨形' }, { nickname: 'secret-name', _blobs: { face: 'private-key' } });
+  await saveProfile(env, other.id, { height: 212, weight: 140 });
+  const token = 'test-session-token'; await run(env.DB, 'INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)', await sha(token), owner.id, now() + 3600);
+  const response = await onRequest({ env, request: new Request(origin + '/api/me', { headers: { cookie: '__Host-weave-cloud=' + token } }) });
+  const data = await response.json();
+  assert.equal(response.headers.get('cache-control'), 'no-store'); assert.deepEqual(data.tryonProfile, { height: 166, weight: 65, shape: '梨形' });
+  const guest = await (await onRequest({ env, request: new Request(origin + '/api/me') })).json(); assert.equal(guest.tryonProfile, undefined);
+  assert.deepEqual(await savedTryonProfile(env, 'missing-owner'), {});
+});
 
 test('default and selected angles reach the provider while identity comes only from the person photo', async () => {
   for (const [view, expected] of [[undefined, '正面全身'], ['front', '正面全身'], ['side', '侧面全身'], ['back', '背面全身']]) {

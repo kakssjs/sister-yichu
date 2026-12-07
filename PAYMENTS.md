@@ -92,6 +92,8 @@ Production 和 Preview 必须使用不同的数据库、桶和支付宝配置。
 
 服务端使用百炼 DashScope 同步多模态协议，第一张为本人照片，随后是 1–5 件服装图，设置 `n=1`、`size=1024*1536`、`response_format=b64_json`。北京旧域名 `dashscope.aliyuncs.com` 仍可用；也支持配置业务空间 ID 使用专属北京域名。只接受 Base64 图片结果，不跟随上游图片 URL。
 
+新版试穿页默认勾选档案参考，并在生成同意项中说明数据用途。请求显式提交 `useProfile=yes` 时，服务端按会话账号读取最新保存的档案，仅发送经过范围校验的身高、体重及允许的性别、身型、肤色、发色；不发送昵称、档案照片存储键或其他账号数据。旧请求未提交此字段、取消勾选或未填写档案时，继续只参考本人照片。档案不是人体测量，不据此推断三围或保证合身度。
+
 官方参考：[图像生成与编辑接口](https://help.aliyun.com/zh/model-studio/qwen-image-generation-and-editing-api-reference)、[密钥创建](https://help.aliyun.com/zh/model-studio/get-api-key)、[免费额度和用完即停](https://help.aliyun.com/zh/model-studio/new-free-quota)。示例支持 `qwen-image-2.1-turbo` 和 `qwen-image-2.1-pro`，切换时需分别核实免费额度和开关。
 
 ### 兼容原 Images Edit 服务

@@ -23,6 +23,16 @@
     pendingOrder = null; paymentUrl = ''; $('paymentPending').hidden = true;
     try { sessionStorage.removeItem('weave-ai-order'); } catch (_) {}
   }
+  function renderTryonProfile() {
+    if (!$('tryonProfileSummary')) return;
+    var p = user && state.tryonProfile || {}, parts = [];
+    if (p.height) parts.push('身高 ' + p.height + ' cm');
+    if (p.weight) parts.push('体重 ' + p.weight + ' kg');
+    ['gender', 'shape', 'skin', 'hair'].forEach(function (key) { if (p[key]) parts.push(p[key]); });
+    var enabled = tryonForm.elements.useProfile?.checked;
+    message('tryonProfileSummary', !user ? '登录后读取当前账号已保存的档案。' : !enabled ? '已关闭档案参考，本次只参考你上传的本人照片。' : parts.length ? '本次参考：' + parts.join(' · ') + '。按已保存档案生成，外形比例仅供参考。' : '尚未填写可用的身高、体重或身型，仍可按本人照片生成；完善并保存档案后自动参考。');
+    if (tryonForm.elements.useProfile) tryonForm.elements.useProfile.disabled = generating;
+  }
   function render() {
     authForm.hidden = !!user; $('cloudLogout').hidden = !user; $('cloudHistory').hidden = !user;
     $('cloudLogout').disabled = generating || buying;
@@ -33,6 +43,7 @@
     $('tryonGenerate').disabled = !service.imagesReady || generating || state.generations.some(function (g) { return g.status === 'pending'; });
     $('tryonGenerate').textContent = generating ? '正在生成，请耐心等待…' : '生成真人穿搭图';
     if ($('tryonAngles')) $('tryonAngles').disabled = generating;
+    renderTryonProfile();
     renderHistory();
   }
   function button(text, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.addEventListener('click', fn); return b; }
@@ -161,6 +172,7 @@
     event.preventDefault(); if (needLogin() || generating) return;
     if (!user.member && user.freeRemaining < 1 && user.credits < 1) { message('tryonStatus', '次数已用完，请在下方用支付宝购买。'); return; }
     var chosenView = tryonForm.elements.view?.value || 'front';
+    var useProfile = !!tryonForm.elements.useProfile?.checked;
     generating = true; polls = 0; render(); message('tryonStatus', '正在准备照片，随后开始生成，请保持页面打开…');
     var userAtStart = user.username;
     try {
@@ -172,6 +184,7 @@
       garments.forEach(function (blob, i) { form.append('garment', blob, 'garment-' + i + '.jpg'); });
       form.set('outfit', tryonForm.elements.outfit.value); form.set('context', selectionContext); form.set('consent', tryonForm.elements.consent.checked ? 'yes' : 'no');
       form.set('view', chosenView);
+      form.set('useProfile', useProfile ? 'yes' : 'no');
       message('tryonStatus', 'AI 正在生成你的' + ({ front: '正面', side: '侧面', back: '背面' }[chosenView] || '正面') + '全身穿搭图，通常需要几分钟，请勿重复点击。');
       var data = await api('/api/generate', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Weave-Account': userAtStart }, body: form });
       if (user?.username === userAtStart) {
@@ -236,4 +249,6 @@
     render();
   })();
   window.addEventListener('weave:account-changed',function(){refresh().catch(function(error){message('cloudAuthStatus',error.message);});});
+  window.addEventListener('weave:profile-changed',function(){refresh().catch(function(error){message('tryonStatus',error.message);});});
+  if (tryonForm.elements.useProfile) tryonForm.elements.useProfile.addEventListener('change',renderTryonProfile);
 })();
