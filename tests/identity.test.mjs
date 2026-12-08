@@ -38,6 +38,7 @@ test('subsequent angles reuse the original full-body anchor, original face and s
         assert.equal(body.parameters.seed, seed);
         assert.equal(content[0].image, encoded(11)); assert.equal(content[1].image, encoded(7)); assert.equal(content[2].image, encoded(3));
         assert.ok(content.at(-1).text.includes('只修改本次所选衣服与拍摄角度'));
+        assert.ok(content.at(-1).text.includes('未更换的必要下装与鞋履保持原穿着'));
       }
       return result(marker);
     });
