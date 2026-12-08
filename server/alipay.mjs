@@ -16,10 +16,18 @@ async function key(pem, privateKey) {
   const clean = pem.replace(/\\n/g, '\n').replace(/-----[^-]+-----/g, '').replace(/\s/g, '');
   return crypto.subtle.importKey(privateKey ? 'pkcs8' : 'spki', bytes64(clean), algorithm, false, [privateKey ? 'sign' : 'verify']);
 }
+// SDK 会自行添加 PEM 包装。先移除已有包装和换行，避免 Worker 严格解析器
+// 将末尾空行、CRLF 或控制台保存的字面量 \\n 当成重复的 PEM 内容。
+function keyBody(value) {
+  return value.replace(/\\r\\n|\\n|\\r/g, '\n').replace(/-----[A-Z ]+-----/g, '').replace(/[\s\uFEFF]/g, '');
+}
+function privateKeyType(pem, configuredType = 'PKCS8') {
+  return pem.includes('RSA PRIVATE KEY') ? 'PKCS1' : pem.includes('BEGIN PRIVATE KEY') ? 'PKCS8' : configuredType;
+}
 export async function sign(params, pem, keyType = 'PKCS8') {
   // 原生密码库直接消费 DER；不改写或转换保存的密钥。
-  const type = pem.includes('RSA PRIVATE KEY') || keyType === 'PKCS1' ? 'pkcs1' : 'pkcs8';
-  const value = pem.includes('-----BEGIN') ? pem : createPrivateKey({ key: Buffer.from(pem, 'base64'), format: 'der', type });
+  const type = privateKeyType(pem, keyType).toLowerCase();
+  const value = createPrivateKey({ key: Buffer.from(keyBody(pem), 'base64'), format: 'der', type });
   return createSign('RSA-SHA256').update(canonical(params), 'utf8').sign(value, 'base64');
 }
 export async function verifyText(text, signature, pem) {
@@ -28,8 +36,8 @@ export async function verifyText(text, signature, pem) {
 }
 export function paymentSdk(env) {
   if (!configured(env)) fail(503, '支付宝收款尚未开通，请稍后再购买');
-  return new AlipaySdk({ appId: env.ALIPAY_APP_ID, privateKey: env.ALIPAY_PRIVATE_KEY,
-    alipayPublicKey: env.ALIPAY_PUBLIC_KEY, keyType: env.ALIPAY_KEY_TYPE || 'PKCS8',
+  return new AlipaySdk({ appId: env.ALIPAY_APP_ID, privateKey: keyBody(env.ALIPAY_PRIVATE_KEY),
+    alipayPublicKey: keyBody(env.ALIPAY_PUBLIC_KEY), keyType: privateKeyType(env.ALIPAY_PRIVATE_KEY, env.ALIPAY_KEY_TYPE),
     gateway: gateway(env), signType: 'RSA2', camelcase: false });
 }
 export async function verifyNotify(params, env) {
@@ -139,7 +147,12 @@ export async function createOrder(request, env, user) {
   if (pending) fail(409, '还有待付款订单，请先在订单记录中继续付款、查询结果或取消订单');
   let paymentHtml;
   try { paymentHtml = paymentForm(env, { id, plan: planId, amount_fen: plan.amount }, origin); }
-  catch { fail(503, '支付宝密钥配置有误，请联系网站管理员'); }
+  catch (error) {
+    // 只记录错误类型，绝不记录密钥、SDK 配置、签名表单或异常原文。
+    console.error('Alipay checkout signing failed', { kind: error instanceof TypeError ? 'TypeError' : 'Error',
+      reason: error?.message === 'Failed to parse private key' ? 'PRIVATE_KEY_PARSE' : 'SDK_SIGNING' });
+    fail(503, '支付宝密钥配置有误，请联系网站管理员');
+  }
   try { await run(env.DB, 'INSERT INTO orders(id,user_id,plan,amount_fen,months,created_at) VALUES(?,?,?,?,?,?)', id, user.id, planId, plan.amount, plan.months, now()); }
   catch { fail(409, '订单正在创建，请刷新订单记录后继续付款'); }
   return json({ order: publicOrder(await first(env.DB, 'SELECT * FROM orders WHERE id=?', id)), paymentHtml,
