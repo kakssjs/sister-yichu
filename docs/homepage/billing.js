@@ -79,9 +79,23 @@
     state.orders.forEach(function (order) {
       var li = document.createElement('li');
       li.textContent = date(order.createdAt) + ' · ' + planNames[order.plan] + ' · ¥' + (order.amountFen / 100).toFixed(2) + ' · ' +
-        ({ pending: '待确认', paid: '已支付', closed: '已关闭' }[order.status]);
+        (order.refundedAt ? '已退款' : { pending: '待确认', paid: '已支付', closed: '已关闭' }[order.status]);
       if (order.status === 'pending') li.appendChild(button('查询支付结果', function () {
         pendingOrder = order.id; paymentUrl = ''; polls = 0; savePending(); checkPayment().catch(function (e) { message('paymentStatus', e.message); }); schedule();
+      }));
+      if (order.status === 'pending' && order.createdAt > Date.now() / 1000 - 30 * 60) li.appendChild(button('继续付款', async function () {
+        try {
+          var data = await post('/api/orders/' + order.id + '/pay');
+          pendingOrder = order.id; paymentUrl = data.paymentUrl; polls = 0; savePending();
+          $('paymentLink').href = paymentUrl; $('paymentLink').hidden = false; $('paymentPending').hidden = false;
+          message('paymentStatus', '已恢复原订单，请点击“前往支付宝付款”。'); schedule();
+        } catch (e) { message('paymentStatus', e.message); }
+      }));
+      if (order.status === 'pending') li.appendChild(button('取消未付款订单', async function () {
+        try { var data = await post('/api/orders/' + order.id + '/close');
+          if (pendingOrder === order.id) clearPending();
+          message('paymentStatus', data.order.status === 'paid' ? '订单已付款，权益已开通。' : '未付款订单已取消。'); await refresh();
+        } catch (e) { message('paymentStatus', e.message); }
       }));
       $('cloudOrders').appendChild(li);
     });
@@ -102,7 +116,7 @@
   }
   async function refresh() {
     var data = await api('/api/me');
-    if(user?.username!==data.user?.username){clearPending();$('tryonImage').removeAttribute('src');$('tryonResult').hidden=true;$('tryonPlaceholder').hidden=false;$('cloudRecovery').hidden=true;$('cloudRecoveryCode').textContent='';}
+    if(user?.username!==data.user?.username){if(user)clearPending();else{pendingOrder=null;paymentUrl='';$('paymentPending').hidden=true;}$('tryonImage').removeAttribute('src');$('tryonResult').hidden=true;$('tryonPlaceholder').hidden=false;$('cloudRecovery').hidden=true;$('cloudRecoveryCode').textContent='';}
     if(user?.username!==data.user?.username){
       tryonForm.elements.person.value='';tryonForm.elements.consent.checked=false;
       if(tryonForm.elements.personSource)Array.from(tryonForm.elements.personSource).forEach(function(input){input.checked=input.value==='profile';});
@@ -233,7 +247,7 @@
       if (pendingOrder) { message('paymentStatus', '请先处理当前订单，或从最近订单查询结果。'); return; }
       buying = true; render(); message('paymentStatus', '正在创建支付宝订单…');
       try {
-        var data = await post('/api/orders', { plan: b.dataset.buy, device: /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'mobile' : 'desktop' });
+        var data = await post('/api/orders', { plan: b.dataset.buy });
         pendingOrder = data.order.id; paymentUrl = data.paymentUrl; polls = 0; savePending();
         $('paymentSummary').textContent = planNames[data.order.plan] + ' · ¥' + (data.order.amountFen / 100).toFixed(2) + ' · 订单 ' + pendingOrder;
         $('paymentLink').href = paymentUrl; $('paymentLink').hidden = false; $('paymentPending').hidden = false;
@@ -247,7 +261,7 @@
     refreshing = true;
     try {
       var data = await api('/api/orders/' + pendingOrder);
-      if (data.order.status === 'paid') { clearPending(); message('paymentStatus', '支付宝付款成功，权益已开通。'); }
+      if (data.order.status === 'paid') { clearPending(); message('paymentStatus', data.order.refundedAt ? '该订单已退款。' : '支付宝付款成功，权益已开通。'); }
       else if (data.order.status === 'closed') { clearPending(); message('paymentStatus', '订单已关闭，可以重新购买。'); }
       else {
         $('paymentPending').hidden = false; $('paymentLink').hidden = !paymentUrl;

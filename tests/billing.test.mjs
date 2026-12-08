@@ -12,11 +12,19 @@ test('exact prices are fixed server-side, including 88.88 yuan, and payment is A
   const db = database(), u = user(db), env = { DB: db, IMAGES: {}, IMAGE_API_KEY: 'fake', APP_ORIGIN: origin, ...await keys() };
   for (const [plan, amount] of Object.entries({ single: '0.50', month: '10.00', quarter: '25.00', year: '88.88' })) {
     const response = await createOrder(request('/api/orders', { plan, amount: 0.01, userId: 'attacker', device: 'mobile' }), env, u);
-    const data = await response.json(), link = new URL(data.paymentUrl), biz = JSON.parse(link.searchParams.get('biz_content'));
-    assert.equal(link.hostname, 'openapi.alipay.com'); assert.equal(biz.total_amount, amount);
-    assert.equal(link.searchParams.get('method'), 'alipay.trade.wap.pay');
-    assert.equal(link.searchParams.get('notify_url'), origin + '/api/alipay/notify');
+    const data = await response.json();
+    const unescape = s => s.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&');
+    const form = data.paymentHtml;
+    const fields = Object.fromEntries([...form.matchAll(/name="([^"]+)" value="([^"]*)"/g)].map(m => [m[1], unescape(m[2])]));
+    const action = new URL(unescape(form.match(/action="([^"]+)"/)[1]));
+    for (const [name, value] of action.searchParams) fields[name] = value;
+    const biz = JSON.parse(fields.biz_content);
+    assert.equal(action.hostname, 'openapi.alipay.com'); assert.match(form, /method="post"/i); assert.equal(biz.total_amount, amount);
+    assert.equal(fields.method, 'alipay.trade.page.pay'); assert.equal(biz.product_code, 'FAST_INSTANT_TRADE_PAY');
+    assert.equal(fields.notify_url, origin + '/api/alipay/notify');
+    assert.equal(fields.return_url, origin + '/?order=' + data.order.id + '#ai-studio');
     assert.equal((await first(db, 'SELECT * FROM orders WHERE id=?', data.order.id)).user_id, u.id);
+    await run(db, "UPDATE orders SET status='closed' WHERE id=?", data.order.id);
   }
   await assert.rejects(createOrder(request('/api/orders', { plan: '__proto__' }), env, u), { status: 400 });
 });
@@ -25,9 +33,9 @@ test('RSA2 notifications verify once-decoded Chinese/plus parameters and reject 
   const fields = { app_id: env.ALIPAY_APP_ID, subject: 'AI 穿搭 + 试穿', total_amount: '88.88' };
   const signature = await sign(fields, env.ALIPAY_PRIVATE_KEY);
   const roundtrip = Object.fromEntries(new URLSearchParams(new URLSearchParams({ ...fields, sign_type: 'RSA2', sign: signature }).toString()));
-  assert.equal(await verifyNotify(roundtrip, env.ALIPAY_PUBLIC_KEY), true);
-  assert.equal(await verifyNotify({ ...roundtrip, total_amount: '0.01' }, env.ALIPAY_PUBLIC_KEY), false);
-  assert.equal(await verifyNotify({ ...roundtrip, sign_type: 'RSA' }, env.ALIPAY_PUBLIC_KEY), false);
+  assert.equal(await verifyNotify(roundtrip, env), true);
+  assert.equal(await verifyNotify({ ...roundtrip, total_amount: '0.01' }, env), false);
+  assert.equal(await verifyNotify({ ...roundtrip, sign_type: 'RSA' }, env), false);
 });
 test('settlement validates merchant and amount and grants once across duplicate notifications', async () => {
   const db = database(); user(db); const o = order(db), env = { ALIPAY_APP_ID: 'app', ALIPAY_SELLER_ID: 'seller' };

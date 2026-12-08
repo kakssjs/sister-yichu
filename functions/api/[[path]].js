@@ -1,6 +1,6 @@
 import { PLANS, fail, first, statement, json, mutationOrigin } from '../../server/common.mjs';
 import { auth, currentUser, entitlement, accountSecurity } from '../../server/auth.mjs';
-import { configured, createOrder, getOrder, notify } from '../../server/alipay.mjs';
+import { configured, createOrder, getOrder, notify, resumePayment, checkoutOrder, closeOrder, refundOrder, queryRefund } from '../../server/alipay.mjs';
 import { generate, image, expirePending, publicGeneration } from '../../server/images.mjs';
 import {listWardrobe,getWardrobe,putWardrobe,deleteWardrobe,wardrobePhoto} from '../../server/wardrobe.mjs';
 import {wardrobeStorage,imageStorageReady} from '../../server/photo-storage.mjs';
@@ -47,12 +47,21 @@ export async function onRequest({ request, env }) {
       if (!user) return json({ user: null, orders: [], generations: [] });
       await expirePending(env.DB, user.id);
       user = await first(env.DB, 'SELECT * FROM users WHERE id=?', user.id);
-      const orders = await statement(env.DB, 'SELECT id,plan,amount_fen AS amountFen,status,created_at AS createdAt FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 15', user.id).all();
+      const orders = await statement(env.DB, 'SELECT id,plan,amount_fen AS amountFen,status,created_at AS createdAt,refunded_at AS refundedAt FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 15', user.id).all();
       const generations = await statement(env.DB, 'SELECT * FROM generations WHERE user_id=? ORDER BY created_at DESC LIMIT 12', user.id).all();
       const reference = await savedTryonReference(env, user.id);
       return json({ user: entitlement(user), orders: orders.results, generations: generations.results.map(publicGeneration), tryonProfile: reference.profile, tryonFaceAvailable: !!reference.faceKey, tryonFaceRevision: reference.revision, tryonIdentity: (await identityState(env, user.id, reference)).public });
     }
     if (path === '/api/orders' && method === 'POST') return await createOrder(request, env, await currentUser(request, env));
+    const paymentId = path.match(/^\/api\/orders\/(WF[a-f0-9]{32})\/pay$/)?.[1];
+    if (paymentId && method === 'POST') return await resumePayment(request, env, await currentUser(request, env), paymentId);
+    const checkoutId = path.match(/^\/api\/orders\/(WF[a-f0-9]{32})\/checkout$/)?.[1];
+    if (checkoutId && method === 'GET') return await checkoutOrder(request, env, await currentUser(request, env), checkoutId);
+    const closeId = path.match(/^\/api\/orders\/(WF[a-f0-9]{32})\/close$/)?.[1];
+    if (closeId && method === 'POST') return await closeOrder(env, await currentUser(request, env), closeId);
+    const refundId = path.match(/^\/api\/admin\/orders\/(WF[a-f0-9]{32})\/refund$/)?.[1];
+    if (refundId && method === 'POST') return await refundOrder(request, env, await currentUser(request, env), refundId);
+    if (refundId && method === 'GET') return await queryRefund(env, await currentUser(request, env), refundId);
     const orderId = path.match(/^\/api\/orders\/(WF[a-f0-9]{32})$/)?.[1];
     if (orderId && method === 'GET') return await getOrder(request, env, await currentUser(request, env), orderId);
     if (path === '/api/generate' && method === 'POST') return await generate(request, env, await currentUser(request, env));

@@ -20,8 +20,8 @@
 
 ## 1. 先开通支付宝
 
-1. 登录[支付宝商家中心](https://qy.alipay.com/signing/home.htm)和[支付宝开放平台](https://open.alipay.com/)，按后台要求完成商家主体认证。是否需要营业执照、网站备案、独立域名及其他经营资料，以你的产品申请页面和审核结果为准；不能保证 `pages.dev` 测试域名能通过审核。
-2. 本实现使用**电脑网站支付**（`alipay.trade.page.pay`）和**手机网站支付**（`alipay.trade.wap.pay`）。分别申请并签约，两种终端都要用时需两项权限。普通个人收款码不具备本实现依赖的订单查验接口，不能代替商家应用。
+1. 按黑客松提供的[支付宝 AI 网页应用收款指南](https://aipay.alipay.com/docs/vibe-pay/ai-web-app-payment-qianyi/ai-web-app-payment-integration-guide.html)接入，该通道支持个人收款。可通过官方 `alipay-aipay` 技能完成沙箱和个人签约；不要求先申请传统电脑网站支付及手机网站支付两项产品。实名、经营资料、域名和审核条件以该通道实际申请页面及回执为准。
+2. PC、手机浏览器和 H5 统一使用 `alipay.trade.page.pay`，产品码固定 `FAST_INSTANT_TRADE_PAY`。服务端使用官方 `alipay-sdk` 的 `pageExec(..., 'POST', ...)` 输出付款表单，浏览器从本站 `/api/orders/:id/checkout` 跳转至支付宝收银台。普通个人收款码不代替订单查验接口。
 3. 在开放平台创建或关联应用，取得 `App ID`，使应用上线并具备对应支付权限。
 4. 采用 **RSA2 普通公钥模式**，生成 2048 位 RSA 密钥。把应用公钥上传到支付宝；应用私钥保存在服务端。取得**支付宝公钥**（不同于应用公钥）用于验证通知与查询结果。
 5. 记录商家 UID（`seller_id`），填写 `ALIPAY_SELLER_ID`。当前代码不支持支付宝证书模式；不要混用公钥与证书文件。
@@ -64,11 +64,12 @@ pnpm build
 | 环境变量 | `IMAGE_PROVIDER=bailian` |
 | 环境变量 | `IMAGE_MODEL=qwen-image-2.1-turbo` |
 | 可选环境变量 | `BAILIAN_WORKSPACE_ID=北京地域业务空间ID`，不填使用仍受支持的旧域名 |
-| Secret | `ALIPAY_PRIVATE_KEY=PKCS#8格式的应用私钥PEM` |
+| 环境变量 | `ALIPAY_KEY_TYPE=PKCS8`（沿用现有格式）；使用 PKCS#1 时显式设 `PKCS1` |
+| Secret | `ALIPAY_PRIVATE_KEY=与应用公钥配套的应用私钥` |
 | Secret | `ALIPAY_PUBLIC_KEY=支付宝公钥PEM` |
 | Secret | `IMAGE_API_KEY=图像接口密钥` |
 
-PEM 可以使用真实换行，也支持 `\n`。私钥必须以 `BEGIN PRIVATE KEY` 开头，不能直接使用 `BEGIN RSA PRIVATE KEY` 的 PKCS#1 格式。转换可用 `openssl pkcs8 -topk8 -nocrypt -in app-private-rsa.pem -out app-private-pkcs8.pem`，只在自己的电脑处理。
+官方 SDK 支持 PKCS#1 / PKCS#8，通过 `ALIPAY_KEY_TYPE` 明确选择，原样提供同套应用的配置，不在接入过程中转换或改写密钥。沙箱沿用此项目原有 PKCS#8 适配，直接读取官方配置中的 `appPrivateKey`。
 
 生成图只能通过登录后的 `/api/images/:id` 读取，其他账号无法访问，接口在 7 天后拒绝访问。D1 方案在后续生成成功时清理过期图的元数据和分块，暂无定时清理任务；衣橱原图不会随生成图过期删除。注销账号会清除该账号的私密图片。选择 R2 时，**保持桶私有，不启用 r2.dev 公开访问或公开自定义域名**，并为 `results/` 前缀添加 7 天删除生命周期规则。
 
@@ -82,7 +83,9 @@ pnpm exec wrangler pages deploy docs --project-name weave-fit-web
 
 Production 和 Preview 必须使用不同的数据库、桶和支付宝配置。预览域名的 `APP_ORIGIN` 需精确配置，不要让预览访问生产订单与真实密钥。沙箱测试设置 `ALIPAY_SANDBOX=true` 并换成**全部沙箱凭证**；页面会显示沙箱标记。正式收款时移除该变量或设为 `false`。
 
-本地开发：配置 `.dev.vars`（参考示例）和 `wrangler.jsonc`，把 `APP_ORIGIN` 临时设为 `http://localhost:8788`，执行 `pnpm db:local`、`pnpm build`、`pnpm dev`。本机 HTTP 的 localhost 被浏览器视为安全来源；普通局域网 HTTP 不适合用于 Secure Cookie 登录。本机回调不可被支付宝访问；完整支付需要可公开访问的 HTTPS 沙箱部署。
+本机支付沙箱：官方技能将完整沙箱配置保存到项目根 `.alipay-sandbox.json`，该文件已被 Git 忽略。运行 `pnpm build`、`pnpm dev:payment-sandbox`，打开 `http://localhost:8789/sandbox/start`。它使用独立本机 SQLite、测试账号及沙箱资金，仅监听回环地址，不连接生产数据库或真实 AI 接口。服务端从固定项目路径直接加载沙箱配置，不复制密钥到 `.env`；缺失或无效配置立即停止。`node scripts/check-payment-sandbox.mjs --gateway` 验证密钥映射与真实沙箱签名查单，不会付款。本机不配置公网通知，实际到账通过服务端签名查单确认；上线后需验证真实公网通知链路。
+
+Cloudflare 本地运行时验证仍可使用 `.dev.vars` 和 `wrangler.jsonc`，把 `APP_ORIGIN` 临时设为本机实际地址，执行 `pnpm db:local`、`pnpm build`、`pnpm dev`。本机 HTTP 的 localhost 可使用 Secure Cookie；普通局域网 HTTP 不适合账号登录。
 
 ## 3. 图像服务与成本
 
@@ -122,4 +125,8 @@ Production 和 Preview 必须使用不同的数据库、桶和支付宝配置。
 
 订单以支付宝验签通知或验签查询结果为准，浏览器跳回页面不会开通权益。D1 触发器在订单状态更新的同一事务中发放权益，在失败状态转换的同一事务中退回生成次数。金额使用整数分，交易号唯一。支付回调固定返回纯文本 `success` / `failure`。
 
-本次未实现自助退款、运营管理后台或定时全量对账。已支付订单不会因后续 `TRADE_CLOSED` 通知自动撤销权益，避免把退款和正常关闭混淆。需要退款时，应由商家在支付宝后台处理，并人工核对用户尚未使用的权益，备份 D1 后同步更正；正式上线前请制定并公开你的售后规则、商家名称及联系方式。生产数据需要定期备份；对待确认订单可从订单记录触发查单。
+应用 `0006_payment_operations.sql` 后，同一账号只允许一个待付款订单。订单记录提供继续付款、查询、取消未付款订单；取消前先查单，已付款的订单不能关闭。退款、关单等通知不会被当作付款成功事件。通知事件和交易账目均持久保存，验签失败不发放权益。
+
+退款只允许管理员明确指定订单：`POST /api/admin/orders/:id/refund`，JSON 为 `{"confirmOrder":"完整订单号"}`；该接口同样校验登录和本站请求来源。当前仅支持尚未使用权益的整单退款，金额固定为原实付整数分，退款号持久保存并保持幂等，先原子撤回可退权益再申请退款。生成中、已消费的会员权益或无法安全撤回的订单拒绝自动处理。`GET` 同一路由查询退款，至少间隔 10 秒；仅验签后 `fund_change=Y` 或退款查询 `REFUND_SUCCESS` 才确认退款。超时、未知或未成功结果保留待核实状态及权益占用；不得在后台另建退款号重复操作，需人工查明后恢复或完成。没有自助退款按钮或自动退款任务，接入测试不会发起真实退款。
+
+暂未实现运营后台和定时全量对账。已支付订单不因后续 `TRADE_CLOSED` 通知自动撤销权益。正式上线前请公开售后规则、商家名称及联系方式，备份生产数据，并验证公网回调和一笔经商家明确授权的小额真实付款。

@@ -2,14 +2,22 @@
   "name": "weave-fit-web",
   "private": true,
   "packageManager": "pnpm@11.25.0",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "type": "module",
   "scripts": {
     "build": "node scripts/build-pages.cjs",
     "test": "node --test tests/*.test.mjs",
     "dev": "wrangler pages dev docs",
+    "dev:payment-sandbox": "node scripts/dev-payment-sandbox.mjs",
     "db:local": "wrangler d1 migrations apply weave-fit-billing --local",
     "db:remote": "wrangler d1 migrations apply weave-fit-billing --remote"
   },
-  "devDependencies": { "wrangler": "^4.0.0" }
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "alipay-sdk": "4.14.0"
+  }
 }
