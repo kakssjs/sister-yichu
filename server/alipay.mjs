@@ -150,7 +150,11 @@ export async function createOrder(request, env, user) {
   catch (error) {
     // 只记录错误类型，绝不记录密钥、SDK 配置、签名表单或异常原文。
     console.error('Alipay checkout signing failed', { kind: error instanceof TypeError ? 'TypeError' : 'Error',
-      reason: error?.message === 'Failed to parse private key' ? 'PRIVATE_KEY_PARSE' : 'SDK_SIGNING' });
+      reason: error?.message === 'Failed to parse private key' ? 'PRIVATE_KEY_PARSE' : 'SDK_SIGNING',
+      code: /^ERR_[A-Z0-9_]{1,70}$/.test(error?.code || '') ? error.code : 'OTHER',
+      hints: ['not implemented', 'unsupported', 'private', 'parse', 'invalid', 'crypto', 'createSign', 'require', 'module',
+        'parameter', 'digest', 'algorithm', 'encoding', 'undefined', 'buffer', 'invalid time', 'date', 'locale', 'appId']
+        .filter(hint => String(error?.message || '').toLowerCase().includes(hint.toLowerCase())) });
     fail(503, '支付宝密钥配置有误，请联系网站管理员');
   }
   try { await run(env.DB, 'INSERT INTO orders(id,user_id,plan,amount_fen,months,created_at) VALUES(?,?,?,?,?,?)', id, user.id, planId, plan.amount, plan.months, now()); }
