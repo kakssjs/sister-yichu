@@ -17,7 +17,6 @@ Thumbs.db
 !.dev.vars.example
 .env*
 !.env.example
-wrangler.jsonc
 .validation/
 /.alipay-sandbox.json
 /.alipay-sandbox.*

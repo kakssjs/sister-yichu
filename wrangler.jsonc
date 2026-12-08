@@ -1,0 +1,16 @@
+{
+  "name": "weave-fit-web",
+  "pages_build_output_dir": "./docs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "weave-fit-billing", "database_id": "56e8fec7-b6b5-4239-ba4d-a143e383f6d3", "migrations_dir": "migrations" }],
+  "r2_buckets": [],
+  "vars": { "APP_ORIGIN": "https://weave-fit-web.pages.dev", "WARDROBE_ENABLED": "true", "WARDROBE_STORAGE": "d1", "IMAGE_STORAGE": "d1", "IMAGE_PROVIDER": "bailian", "IMAGE_MODEL": "qwen-image-2.1-turbo" },
+  "env": {
+    "preview": {
+      "d1_databases": [],
+      "r2_buckets": [],
+      "vars": { "APP_ORIGIN": "", "WARDROBE_ENABLED": "false", "WARDROBE_STORAGE": "d1", "IMAGE_STORAGE": "d1", "IMAGE_PROVIDER": "bailian", "IMAGE_MODEL": "qwen-image-2.1-turbo" }
+    }
+  }
+}

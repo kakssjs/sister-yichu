@@ -41,7 +41,7 @@ pnpm exec wrangler login
 pnpm exec wrangler d1 create weave-fit-billing
 ```
 
-复制 `wrangler.jsonc.example` 为 `wrangler.jsonc`，填写新建 D1 返回的 `database_id`、你的 App ID 与 seller ID。配置文件已排除提交，防止你误提交配置；示例没有真实凭证。然后执行：
+本网站的 `wrangler.jsonc` 已提交非敏感运行配置，包含 Node.js 兼容标记和生产 D1 绑定，确保 Git 构建能编译支付宝官方 SDK。预览环境不绑定生产数据库；密钥继续只保存在 Cloudflare Secret。复用仓库到其他账号时，按 `wrangler.jsonc.example` 更新项目名和 D1 绑定，不能把密钥放入配置文件。然后执行：
 
 ```sh
 pnpm exec wrangler d1 migrations apply weave-fit-billing --remote
@@ -73,7 +73,7 @@ pnpm build
 
 生成图只能通过登录后的 `/api/images/:id` 读取，其他账号无法访问，接口在 7 天后拒绝访问。D1 方案在后续生成成功时清理过期图的元数据和分块，暂无定时清理任务；衣橱原图不会随生成图过期删除。注销账号会清除该账号的私密图片。选择 R2 时，**保持桶私有，不启用 r2.dev 公开访问或公开自定义域名**，并为 `results/` 前缀添加 7 天删除生命周期规则。
 
-Pages 配置有两种方式：CLI 部署使用本地 `wrangler.jsonc`；Git 自动部署时，你可以把填好 D1/R2 非敏感绑定的配置提交到仓库（先移除相应忽略规则），或者直接在 Pages 控制台配置绑定及变量。不要把真实密钥放入配置文件。控制台设置好后重新部署。直接在控制台拖拽 `docs` 静态目录不会编译仓库根目录的 Functions；需要 Git 构建或 Wrangler CLI。
+本项目使用仓库内的 `wrangler.jsonc` 作为非敏感部署配置来源，CLI 和 Git 自动构建使用同样的兼容日期、标记及绑定。密钥通过 Pages 控制台 Secret 或 Wrangler Secret 单独管理。直接在控制台拖拽 `docs` 静态目录不会编译仓库根目录的 Functions；需要 Git 构建或 Wrangler CLI。
 
 已有 Pages Git 集成可在推送生产分支后触发构建；手动部署命令如下：
 
