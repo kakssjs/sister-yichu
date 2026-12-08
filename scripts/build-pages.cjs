@@ -32,3 +32,10 @@ require('node:child_process').execFileSync(process.execPath,[
   '--compatibility-date',deploymentConfig.compatibility_date,
   '--compatibility-flags',...deploymentConfig.compatibility_flags
 ],{cwd:root,stdio:'inherit'});
+// Git 构建平台的旧版上传器会忽略 no_bundle 并再次处理入口。
+// 把已编译代码保留为独立模块：旧上传器会将它原样收集为附加模块，
+// 只处理这个无需 Node 适配的转发入口，避免改写原生 crypto 导入。
+const workerDirectory=path.join(destination,'_worker.js');
+const workerEntry=path.join(workerDirectory,'index.js');
+fs.writeFileSync(path.join(workerDirectory,'runtime.mjs'),fs.readFileSync(workerEntry));
+fs.writeFileSync(workerEntry,"export { default } from './runtime.mjs';\n");
