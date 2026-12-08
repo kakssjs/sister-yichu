@@ -312,7 +312,7 @@
   /* ---------- 01 拍照入橱：添加 / 修改 / 删除我的单品（需要登录） ---------- */
   var form=$('itemForm'),formGate=$('formGate'),f={},editing=null,pending=null,photoToken=0,nameTouched=false,colorTyped=false,categoryTouched=false,seasonTouched=false,deleteArmed=null;
   var NOUNS={'上装':'上衣','外套':'外套','下装':'下装','连衣裙':'连衣裙','鞋履':'鞋','包袋':'包','配饰':'配饰','其他':'单品'};
-  function suggestedName(){return (f.color.value.trim()||colorName(f.hex.value))+NOUNS[f.category.value];}
+  function suggestedName(){return (f.color.value.trim()||colorName(f.hex.value))+(NOUNS[f.category.value]||'单品');}
   function setStatus(html,error){if(!f.status)return;f.status.classList.toggle('is-error',!!error);f.status.innerHTML=html;}
   function showPreview(src){
     var label=f.hint.querySelector('b');
@@ -408,11 +408,13 @@
     readPhoto(file).then(function(result){
       if(token!==photoToken)return;
       dropPending();
+      if(!categoryTouched)f.category.value='';
+      if(!seasonTouched)f.season.value='四季';
       pending={blob:result.blob,url:URL.createObjectURL(result.blob),tags:[]};
       showPreview(pending.url);
       if(!colorTyped){f.hex.value=result.hex;f.color.value=colorName(result.hex);}
       if(!nameTouched)f.name.value=suggestedName();
-      setStatus('已认出主色「'+esc(f.color.value)+'」。确认名称、类别和季节后保存。');
+      setStatus('已提取主色「'+esc(f.color.value)+'」。衣物类别待识别，也可以手动选择。');
       offerRecognition(file,token);
     },function(err){setStatus(esc(err.message||'照片处理失败'),true);});
   }
@@ -445,6 +447,7 @@
     form.addEventListener('submit',function(e){
       e.preventDefault();
       if(!me){setStatus('登录后才能保存。<a href="./login.html">登录</a> 或 <a href="./register.html">注册</a>',true);return;}
+      if(CATEGORIES.indexOf(f.category.value)<0){setStatus('请先选择衣物类别，或等待自动识别完成。',true);f.category.focus();return;}
       var hex=/^#[0-9a-f]{6}$/i.test(f.hex.value)?f.hex.value.toLowerCase():'#d8d1c6';
       var item=editing?Object.assign({},editing):{id:Store.newId('u'),created:Date.now(),image:null,original:null,tags:[]};
       item.owner=me.id;

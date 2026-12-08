@@ -157,10 +157,10 @@ function subject(segments,image,forced){
  const {width,height}=image.info,total=width*height,stats=new Map();
  for(const layer of segments||[]){if(!labelCategory[layer.label]||!layer.mask||layer.mask.width!==width||layer.mask.height!==height||layer.mask.data.length!==total)continue;let count=0;for(const x of layer.mask.data)if(x>127)count++;const category=labelCategory[layer.label];stats.set(category,(stats.get(category)||0)+count);}
  const ordered=[...stats].filter(([,n])=>n>total*.015).sort((a,b)=>b[1]-a[1]);
- const category=forced||ordered[0]?.[0];if(!category)return {category:'其他',mask:null,multiple:false};
- let mask;try{mask=selectedMask(segments,category,width,height).mask;}catch{mask=null;}
+ const category=forced||ordered[0]?.[0];if(!category)return {category:'其他',mask:null,multiple:false,hasPerson:false};
+ let mask,hasPerson=false;try{const selected=selectedMask(segments,category,width,height);mask=selected.mask;hasPerson=selected.hasPerson;}catch{mask=null;}
  const multiple=ordered.length>1&&ordered[1][1]>ordered[0][1]*.5&&ordered[1][1]>total*.06&&!(ordered.length===2&&ordered.every(([c])=>['上装','连衣裙'].includes(c)));
- return {category,mask,multiple};
+ return {category,mask,multiple,hasPerson};
 }
 function colorName(r,g,b){
  const max=Math.max(r,g,b)/255,min=Math.min(r,g,b)/255,d=max-min,s=max?d/max:0;
@@ -183,8 +183,20 @@ function dominantColor(image,mask){
  const ranked=[...bins].sort((a,b)=>b[1]-a[1]);const main=ranked[0];
  return ranked[1]&&ranked[1][1]/total>.28&&main[1]/total<.68?main[0]+' / '+ranked[1][0]:main[0];
 }
+function rankedTypes(predictions){return (Array.isArray(predictions)?predictions:[]).filter(p=>p&&Number.isFinite(p.score)&&p.score>=0&&p.score<=1&&types.some(t=>t.label===p.label)).sort((a,b)=>b.score-a.score);}
+function categoryEvidence(predictions){
+ const ranked=rankedTypes(predictions),top=ranked[0],picked=top&&types.find(t=>t.label===top.label);
+ const family=c=>['上装','外套'].includes(c)?'上身':c;
+ const totals=new Map();for(const p of ranked){const c=family(types.find(t=>t.label===p.label).category);totals.set(c,(totals.get(c)||0)+p.score);}
+ const groups=[...totals].sort((a,b)=>b[1]-a[1]);
+ const rival=ranked.find(p=>family(types.find(t=>t.label===p.label).category)!==family(picked?.category));
+ // 牛仔、针织等相同材质可能横跨大类，分数接近时保留原图并让用户确认。
+ const ambiguous=!!picked&&!!rival&&rival.score>=.22&&top.score<.65;
+ const strong=!!picked&&picked.category!=='其他'&&!ambiguous&&top.score>=.24&&groups[0][0]===family(picked.category)&&groups[0][1]>=.65&&groups[0][1]-(groups[1]?.[1]||0)>=.25;
+ return {category:strong?picked.category:null,ambiguous};
+}
 function chooseType(predictions,coarse,forced){
- const ranked=(Array.isArray(predictions)?predictions:[]).filter(p=>p&&Number.isFinite(p.score)&&types.some(t=>t.label===p.label)).sort((a,b)=>b.score-a.score);
+ const ranked=rankedTypes(predictions);
  const top=ranked[0],picked=top&&types.find(t=>t.label===top.label),margin=top?top.score-(ranked[1]?.score||0):0;
  const compatible=!picked||coarse==='其他'||picked.category===coarse||['上装','外套','连衣裙'].includes(picked.category)&&['上装','外套','连衣裙'].includes(coarse);
  const review=!picked||picked.category==='其他'||top.score<.24||margin<.055||!compatible;
@@ -200,19 +212,33 @@ function attributesFor(type,color,review,warnings){
 async function analyzeGarment(image,{category,segment,makeProduct,classify}){
  const warnings=[];let layers=[];try{layers=await segment(image);}catch{warnings.push('衣物轮廓暂未识别，已保留原图。');}
  const detected=subject(layers,image,category);let product=null,cutoutMessage='';
- if(detected.mask)try{product=await makeProduct(detected.category,layers);}catch(e){cutoutMessage=e.status?e.message:'暂未生成完整单品图，保留原图。';}
  let predictions=[];
  const candidates=category?types.filter(t=>t.category===category||t.id==='other'):types;
- try{predictions=await classify(product,candidates);}catch{warnings.push('款式识别暂不可用，已按可见轮廓填写大类，请检查名称和季节。');}
- const choice=chooseType(predictions,detected.category,category),color=dominantColor(image,detected.mask);
- if(detected.multiple)warnings.push('照片里有多件单品，已优先识别画面中较大的这一件。');
+ // 先看完整原图，再决定类别和抠图区域，避免错误分割把裤腿裁成上衣。
+ try{predictions=await classify(null,candidates);}catch{warnings.push('款式识别暂不可用，已按可见轮廓填写大类，请检查名称和季节。');}
+ const standalone=!detected.hasPerson&&!detected.multiple,evidence=categoryEvidence(predictions);
+ const uncertain=!category&&!detected.hasPerson&&evidence.ambiguous;
+ const coarse=category||(uncertain?'其他':standalone&&evidence.category||detected.category);
+ let choice=chooseType(uncertain?[]:predictions,coarse,category);
+ let selected=subject(layers,image,choice.type.category);
+ if(!uncertain&&selected.mask)try{product=await makeProduct(choice.type.category,layers);}catch(e){cutoutMessage=e.status?e.message:'暂未生成完整单品图，保留原图。';}
+ // 真人或多件衣物的照片仍以选定区域为主体，防止把整套穿搭中的另一件当目标。
+ if(!standalone&&product){
+   const focused=candidates.filter(t=>t.id==='other'||t.category===coarse||['上装','外套'].includes(t.category)&&['上装','外套'].includes(coarse));
+   try{choice=chooseType(await classify(product,focused),coarse,category);}catch{warnings.push('局部款式暂不确定，请核对所选单品。');choice.review=true;}
+   if(choice.type.category!==selected.category){selected=subject(layers,image,choice.type.category);product=null;
+     if(selected.mask)try{product=await makeProduct(choice.type.category,layers);cutoutMessage='';}catch(e){cutoutMessage=e.status?e.message:'保留原图。';}
+   }
+ }
+ const color=dominantColor(image,uncertain?null:selected.mask);
+ if(detected.multiple&&!uncertain)warnings.push('照片里有多件单品，已优先识别画面中较大的这一件。');
+ if(uncertain)warnings.push('不同衣物类别的判断接近，已保留原图，请手动选择类别。');
+ const corrected=!category&&!uncertain&&standalone&&choice.type.category!==detected.category;
+ if(corrected)warnings.push('已结合完整照片校正类别，请核对识别结果。');
  if(!color)warnings.push('主色暂不确定，可手动补充。');
  if(choice.review)warnings.push('款式存在不确定性，请核对自动填写的结果。');
- if(!category&&choice.type.category!==detected.category&&detected.mask&&!(['上装','外套'].includes(choice.type.category)&&['上装','外套'].includes(detected.category))){
-   try{product=await makeProduct(choice.type.category,layers);cutoutMessage='';}catch(e){product=null;cutoutMessage=e.status?e.message:'保留原图。';}
- }
  if(!product&&!cutoutMessage)cutoutMessage='衣物轮廓不够清晰，当前保留原图。';
- return {attributes:attributesFor(choice.type,color,choice.review||detected.multiple,warnings),product,cutoutMessage,mask:detected.mask};
+ return {attributes:attributesFor(choice.type,color,choice.review||detected.multiple||corrected,warnings),product,cutoutMessage,mask:uncertain?null:selected.mask};
 }
 
 const api={groups,garmentLabels,CATEGORIES,types,labelCategory,selectedMask,fillHoles,cleanMask,bounds,cleanWhiteBackdrop,productPlan,subject,colorName,dominantColor,chooseType,attributesFor,analyzeGarment};
