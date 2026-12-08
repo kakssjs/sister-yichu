@@ -26,19 +26,27 @@
   function personSource() { return tryonForm.elements.personSource?.value || 'upload'; }
   function renderPersonSource() {
     if (!$('tryonSavedPerson')) return true;
-    var saved = personSource() === 'profile', profile = user && state.tryonProfile || {};
+    var saved = personSource() === 'profile', profile = user && state.tryonProfile || {}, identity = user && state.tryonIdentity || {};
     $('tryonSavedPerson').hidden = !saved; $('tryonPersonUpload').hidden = saved;
     tryonForm.elements.person.required = !saved;
     tryonForm.elements.person.disabled = saved || generating;
     $('tryonPersonSource').disabled = generating;
     if (saved && tryonForm.elements.useProfile) tryonForm.elements.useProfile.checked = true;
     var face = $('tryonSavedFace'), hasFace = !!user && !!state.tryonFaceAvailable;
+    $('tryonSavedPerson').classList.toggle('is-fixed', saved && !!identity.ready);
+    if ($('tryonSavedPersonTitle')) $('tryonSavedPersonTitle').textContent = identity.ready ? '已固定本人面貌与体型参考' : '使用已保存的本人面部照片';
     face.hidden = !saved || !hasFace;
     if (!face.hidden) {
-      var url = '/api/wardrobe/profile/me/photo/face?v=' + (state.tryonFaceRevision || 0) + '&account=' + encodeURIComponent(user.id);
+      var url = identity.ready ? identity.imageUrl : '/api/wardrobe/profile/me/photo/face?v=' + (state.tryonFaceRevision || 0) + '&account=' + encodeURIComponent(user.id);
       if (face.getAttribute('src') !== url) face.src = url;
     } else face.removeAttribute('src');
-    message('tryonSavedPersonStatus', !user ? '登录后读取个人档案，无需重复上传全身照。' : !hasFace ? '请先在个人档案保存一张清晰的本人面部照片。' : !profile.height || !profile.weight ? '面部照片已保存，请到个人档案补充并保存身高和体重。' : '面部照片、身高和体重已就绪，本次直接使用；更新档案后会自动参考最新资料。');
+    message('tryonSavedPersonStatus', !user ? '登录后读取个人档案，无需重复上传全身照。' : !hasFace ? '请先在个人档案保存一张清晰的本人面部照片。' : !profile.height || !profile.weight ? '面部照片已保存，请到个人档案补充并保存身高和体重。' : identity.ready ? '后续试穿使用同一张全身参考和原始面部照片，只修改衣服与角度，尽量保持同一人。' : (identity.stale ? '档案已更新。' : '') + '下一张正面图将保存为固定人物参考，之后可选侧面或背面，无需额外生成或额外扣次。');
+    if ($('tryonFixedPersonLink')) {
+      $('tryonFixedPersonLink').hidden = !saved || !identity.ready;
+      if (identity.ready) $('tryonFixedPersonLink').href = identity.imageUrl; else $('tryonFixedPersonLink').removeAttribute('href');
+    }
+    if ($('tryonResetIdentity')) { $('tryonResetIdentity').hidden = !saved || !identity.ready; $('tryonResetIdentity').disabled = generating || state.generations.some(function(g){return g.status==='pending';}); }
+    if (tryonForm.elements.view) Array.from(tryonForm.elements.view).forEach(function(input){input.disabled=saved&&!identity.ready&&input.value!=='front';if(saved&&!identity.ready)input.checked=input.value==='front';});
     return !saved || !user || (hasFace && !!profile.height && !!profile.weight);
   }
   function renderTryonProfile() {
@@ -276,4 +284,9 @@
   window.addEventListener('weave:profile-changed',function(){refresh().catch(function(error){message('tryonStatus',error.message);});});
   if (tryonForm.elements.useProfile) tryonForm.elements.useProfile.addEventListener('change',renderTryonProfile);
   if (tryonForm.elements.personSource) Array.from(tryonForm.elements.personSource).forEach(function (input) { input.addEventListener('change',render); });
+  if ($('tryonResetIdentity')) $('tryonResetIdentity').addEventListener('click',async function(){
+    if(!user||generating)return;this.disabled=true;
+    try{await post('/api/tryon/identity/reset');await refresh();message('tryonStatus','人物参考已更新，下次正面试穿会重新固定形象，使用正常生成次数。');}
+    catch(error){message('tryonStatus',error.message);this.disabled=false;}
+  });
 })();

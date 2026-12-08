@@ -79,12 +79,14 @@ export async function accountSecurity(request,env,user,action){
     if(!changed[0].meta.changes)fail(409,'账号状态已变化，请重新登录');
     await databasePhotos(env.DB).deletePrefix('wardrobe/'+user.id+'/');
     await databasePhotos(env.DB).deletePrefix('results/'+user.id+'/');
+    await databasePhotos(env.DB).deletePrefix('identity/'+user.id+'/');
     for(const [bucket,prefix] of [[env.WARDROBE,'wardrobe/'+user.id+'/'],[env.IMAGES,'results/'+user.id+'/']]){
       if(!bucket)continue;let cursor;
       do{const page=await bucket.list({prefix,cursor});await Promise.all(page.objects.map(x=>bucket.delete(x.key)));cursor=page.truncated?page.cursor:undefined;}while(cursor);
     }
     await env.DB.batch([
       statement(env.DB,'DELETE FROM wardrobe_records WHERE user_id=?',user.id),
+      statement(env.DB,'DELETE FROM tryon_identities WHERE user_id=?',user.id),
       statement(env.DB,'DELETE FROM sessions WHERE user_id=?',user.id),
       statement(env.DB,"UPDATE generations SET status='failed',object_key=NULL WHERE user_id=? AND status='pending'",user.id),
       statement(env.DB,'UPDATE generations SET object_key=NULL WHERE user_id=?',user.id),

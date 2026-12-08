@@ -38,23 +38,25 @@ function providerFailure(code, status) {
   error.safeStatus = status || null;
   throw error;
 }
-export async function editImage(env, { person, garments, prompt }, fetcher = fetch) {
+export async function editImage(env, { person, garments, prompt, identityFace, identitySeed }, fetcher = fetch) {
   const endpoint = providerEndpoint(env), headers = { Authorization: 'Bearer ' + env.IMAGE_API_KEY };
   let body;
   if (env.IMAGE_PROVIDER === 'bailian') {
     headers['Content-Type'] = 'application/json';
     const content = [];
-    for (const blob of [person, ...garments]) content.push({ image: await dataUrl(blob) });
+    for (const blob of [person, ...(identityFace ? [identityFace] : []), ...garments]) content.push({ image: await dataUrl(blob) });
     content.push({ text: prompt });
     body = JSON.stringify({
       model: env.IMAGE_MODEL || 'qwen-image-2.1-turbo',
       input: { messages: [{ role: 'user', content }] },
-      parameters: { n: 1, size: '1024*1536', response_format: 'b64_json', prompt_extend: true, watermark: false }
+      parameters: { n: 1, size: '1024*1536', response_format: 'b64_json', prompt_extend: identitySeed === undefined, watermark: false,
+        ...(identitySeed === undefined ? {} : { seed: identitySeed }) }
     });
   } else {
     body = new FormData();
     body.set('model', env.IMAGE_MODEL || 'gpt-image-2'); body.set('n', '1'); body.set('size', '1024x1536'); body.set('prompt', prompt);
     body.append('image[]', person, 'person.' + person.type.split('/')[1]);
+    if (identityFace) body.append('image[]', identityFace, 'identity-face.' + identityFace.type.split('/')[1]);
     garments.forEach((blob, i) => body.append('image[]', blob, 'garment-' + i + '.' + blob.type.split('/')[1]));
   }
   // Manual mode is supported by earlier Workers runtimes and never forwards the key.

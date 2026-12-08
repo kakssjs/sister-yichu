@@ -96,6 +96,8 @@ Production 和 Preview 必须使用不同的数据库、桶和支付宝配置。
 
 `personSource=profile` 模式使用当前账号已保存的面部照片，不必提交 `person` 文件；需同时提交 `useProfile=yes` 和生成同意，且已有有效身高体重。服务端校验私密照片归属、大小及格式，再预扣次数，缺少资料不扣次。默认界面使用此模式。`personSource=upload` 或旧请求未指定来源时，继续使用本次上传照片。档案面部照片可随账号跨设备使用；删除或更新后，下一次生成读取最新档案，不建立人脸识别模板。
 
+应用 `0004_tryon_identity.sql` 后，档案模式将首张成功的正面图复制为 D1 私密固定参考。该复制不增加模型调用或用户扣次；后续输入依次为固定全身图、原始面部图、所选服装图，保持随机种子并关闭百炼提示词自动改写。首次无参考时侧面或背面请求在扣次前被拒绝。固定参考保存在 `identity/` 前缀，保留到用户更新档案、重建人物或注销账号；普通结果仍保存 7 天。固定参考和生成结果的成功状态原子提交；重建接口在生成期间拒绝操作。旧数据库需先应用该迁移再发布新版代码。
+
 官方参考：[图像生成与编辑接口](https://help.aliyun.com/zh/model-studio/qwen-image-generation-and-editing-api-reference)、[密钥创建](https://help.aliyun.com/zh/model-studio/get-api-key)、[免费额度和用完即停](https://help.aliyun.com/zh/model-studio/new-free-quota)。示例支持 `qwen-image-2.1-turbo` 和 `qwen-image-2.1-pro`，切换时需分别核实免费额度和开关。
 
 ### 兼容原 Images Edit 服务

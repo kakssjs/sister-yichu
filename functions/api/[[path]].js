@@ -5,6 +5,7 @@ import { generate, image, expirePending, publicGeneration } from '../../server/i
 import {listWardrobe,getWardrobe,putWardrobe,deleteWardrobe,wardrobePhoto} from '../../server/wardrobe.mjs';
 import {wardrobeStorage,imageStorageReady} from '../../server/photo-storage.mjs';
 import { savedTryonReference } from '../../server/tryon-profile.mjs';
+import { identityState, identityImage, resetIdentity } from '../../server/tryon-identity.mjs';
 
 export async function onRequest({ request, env }) {
   const path = new URL(request.url).pathname.replace(/\/$/, ''), method = request.method;
@@ -22,6 +23,8 @@ export async function onRequest({ request, env }) {
     const action = path.match(/^\/api\/auth\/(register|login|logout|recover)$/)?.[1];
     if (action && method === 'POST') return await auth(request, env, action);
     const security=path.match(/^\/api\/account\/(password|recovery|delete)$/)?.[1];
+    if(path==='/api/tryon/identity/image'&&method==='GET')return await identityImage(request,env,await currentUser(request,env));
+    if(path==='/api/tryon/identity/reset'&&method==='POST')return await resetIdentity(env,await currentUser(request,env));
     if(security&&method==='POST')return await accountSecurity(request,env,await currentUser(request,env,true,security==='delete'),security);
     const wardrobe=path.match(/^\/api\/wardrobe\/(items|looks|profile)(?:\/([A-Za-z0-9_-]{1,80}))?(?:\/photo\/(image|original|face))?$/);
     if(wardrobe){
@@ -47,7 +50,7 @@ export async function onRequest({ request, env }) {
       const orders = await statement(env.DB, 'SELECT id,plan,amount_fen AS amountFen,status,created_at AS createdAt FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 15', user.id).all();
       const generations = await statement(env.DB, 'SELECT * FROM generations WHERE user_id=? ORDER BY created_at DESC LIMIT 12', user.id).all();
       const reference = await savedTryonReference(env, user.id);
-      return json({ user: entitlement(user), orders: orders.results, generations: generations.results.map(publicGeneration), tryonProfile: reference.profile, tryonFaceAvailable: !!reference.faceKey, tryonFaceRevision: reference.revision });
+      return json({ user: entitlement(user), orders: orders.results, generations: generations.results.map(publicGeneration), tryonProfile: reference.profile, tryonFaceAvailable: !!reference.faceKey, tryonFaceRevision: reference.revision, tryonIdentity: (await identityState(env, user.id, reference)).public });
     }
     if (path === '/api/orders' && method === 'POST') return await createOrder(request, env, await currentUser(request, env));
     const orderId = path.match(/^\/api\/orders\/(WF[a-f0-9]{32})$/)?.[1];

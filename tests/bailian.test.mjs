@@ -206,10 +206,15 @@ test('account deletion clears D1 generation photos and all chunks', async () => 
   await run(env.DB, 'UPDATE users SET password_hash=? WHERE id=?', owner.password_hash, owner.id);
   await databasePhotos(env.DB).put('results/' + owner.id + '/private-image', png);
   await databasePhotos(env.DB).put('results/someone-else/private-image', png);
+  const identityKey='identity/'+owner.id+'/fixed';
+  await databasePhotos(env.DB).put(identityKey,png);
+  await run(env.DB,'INSERT INTO tryon_identities(user_id,source_hash,object_key,seed,created_at,updated_at) VALUES(?,?,?,?,?,?)',owner.id,'fixture',identityKey,1,now(),now());
   const request = new Request(origin + '/api/account/delete', { method: 'POST', body: JSON.stringify({ password, confirm: owner.username }) });
   assert.equal((await accountSecurity(request, env, owner, 'delete')).status, 200);
   assert.equal(await databasePhotos(env.DB).get('results/' + owner.id + '/private-image'), null);
   assert.ok(await databasePhotos(env.DB).get('results/someone-else/private-image'));
+  assert.equal(await databasePhotos(env.DB).get(identityKey),null);
+  assert.equal(await first(env.DB,'SELECT * FROM tryon_identities WHERE user_id=?',owner.id),null);
 });
 
 test('workspace endpoint is constrained to Beijing and future R2 can read existing D1 results', async () => {

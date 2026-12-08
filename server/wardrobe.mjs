@@ -1,5 +1,6 @@
 import {fail,first,run,statement,json,limitedBody,now,rate} from './common.mjs';
 import {imageType} from './images.mjs';
+import {invalidateChangedIdentity} from './tryon-identity.mjs';
 
 const kinds=['items','looks','profile'],fields={items:['image','original'],looks:[],profile:['face']};
 const text=(v,max)=>typeof v==='string'?v.slice(0,max):'';
@@ -60,6 +61,7 @@ export async function putWardrobe(request,env,user,kind,id){
     else result=await run(env.DB,'INSERT INTO wardrobe_records(user_id,kind,id,value,updated_at) SELECT ?,?,?,?,? FROM users WHERE id=? AND disabled=0 ON CONFLICT DO NOTHING',user.id,kind,id,JSON.stringify(value),now(),user.id);
     if(!result.meta.changes)fail(409,'这条记录已在其他设备修改，请刷新后再编辑');
   }catch(error){await erase(env.WARDROBE,uploads.map(x=>x.key));throw error;}
+  if(kind==='profile')await invalidateChangedIdentity(env,user.id);
   await erase(env.WARDROBE,Object.values(oldBlobs).filter(key=>!Object.values(blobs).includes(key)));
   return json({record:publicRecord({user_id:user.id,kind,id,value:JSON.stringify(value),revision:data.revision+1})});
 }
@@ -69,6 +71,7 @@ export async function deleteWardrobe(request,env,user,kind,id){
   const old=await rowFor(env,user,kind,id);if(!old||old.deleted)fail(404,'这条衣橱记录不存在');
   const result=await run(env.DB,"UPDATE wardrobe_records SET value='{}',revision=revision+1,deleted=1,updated_at=? WHERE user_id=? AND kind=? AND id=? AND revision=? AND deleted=0",now(),user.id,kind,id,revision);
   if(!result.meta.changes)fail(409,'这条记录已在其他设备修改，请刷新后再删除');
+  if(kind==='profile')await invalidateChangedIdentity(env,user.id);
   await erase(env.WARDROBE,Object.values(JSON.parse(old.value)._blobs||{}));return json({ok:true});
 }
 export async function wardrobePhoto(env,user,kind,id,field){

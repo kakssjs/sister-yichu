@@ -507,7 +507,7 @@
             </fieldset>
             <div id="tryonSavedPerson" class="tryon-saved-person">
               <img id="tryonSavedFace" alt="当前账号已保存的面部参考照片" hidden>
-              <div><b>使用已保存的本人面部照片</b><p id="tryonSavedPersonStatus" class="fine-print" role="status">登录后读取个人档案，无需重复上传全身照。</p><a href="#profile" class="fine-print">保存或更新面部照片、身高体重 →</a></div>
+              <div><b id="tryonSavedPersonTitle">使用已保存的本人面部照片</b><p id="tryonSavedPersonStatus" class="fine-print" role="status">登录后读取个人档案，无需重复上传全身照。</p><a href="#profile" class="fine-print">保存或更新面部照片、身高体重 →</a><a id="tryonFixedPersonLink" class="fine-print" target="_blank" rel="noopener noreferrer" hidden>查看固定全身参考 →</a><button type="button" id="tryonResetIdentity" class="button ghost small" hidden>更新人物参考</button></div>
             </div>
             <label id="tryonPersonUpload" hidden>本次本人照片<input name="person" type="file" accept="image/jpeg,image/png,image/webp" disabled><small>支持 JPG、PNG、WebP；仅供本次生成使用，不会自动替换档案照片。</small></label>
             <label>2. 衣服参考图（1–5 张）<input name="garments" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
@@ -525,10 +525,10 @@
                 <label class="tryon-angle-choice"><input type="radio" name="view" value="side"><span><b>侧面</b><small>看侧身轮廓</small></span></label>
                 <label class="tryon-angle-choice"><input type="radio" name="view" value="back"><span><b>背面</b><small>看衣服背面</small></span></label>
               </div>
-              <p class="fine-print">每次按所选角度生成 1 张全身图，人物面貌参考本人照片；背面图不展示正脸。</p>
+              <p class="fine-print">首次用正面全身图固定人物，之后可切换角度，只更换衣服。背面图不展示正脸。</p>
             </fieldset>
             <label>穿搭说明<textarea name="outfit" rows="3" maxlength="1000" placeholder="例如：白色衬衫配直筒牛仔裤，保留衣服的颜色与版型"></textarea></label>
-            <label class="ai-consent"><input type="checkbox" name="consent" required><span>我已成年，使用的是本人或已获授权的照片；同意将本次选用的档案面部照片或临时照片、服装图、搭配描述及已勾选参考的个人档案信息发送给 <span id="imageServiceName">AI 图像服务</span>生成效果图。生成图私密保存 7 天，请及时下载。</span></label>
+            <label class="ai-consent"><input type="checkbox" name="consent" required><span>我已成年，使用的是本人或已获授权的照片；同意将本次选用的档案面部照片或临时照片、服装图、搭配描述及已勾选参考的个人档案信息发送给 <span id="imageServiceName">AI 图像服务</span>生成效果图。普通效果图私密保存 7 天；固定人物参考随账号保存，可更新或注销清除。</span></label>
             <p class="fine-print">AI 效果仅供参考，不保证实际尺码与合身度。点击生成后消耗 1 次，会员有效期内不限次；每个账号同时生成 1 张。</p>
             <button type="submit" class="button primary" id="tryonGenerate">生成真人穿搭图</button>
             <p id="tryonStatus" class="form-status" aria-live="polite"></p>
@@ -558,7 +558,7 @@
           <div class="section-head">
             <p class="index-cell">隐私 · PRIVACY</p>
             <h2 id="privacyTitle">你的衣橱，跟随你的账号。</h2>
-            <p>云同步开通后，保存的衣物照片、收藏和个人档案会归属于云端账号，仅本人登录后可读取。旧设备数据不会自动上传；可主动导入。AI 试穿另需单次同意，生成图私密保存 7 天。</p>
+            <p>云同步开通后，保存的衣物照片、收藏和个人档案会归属于云端账号，仅本人登录后可读取。旧设备数据不会自动上传；可主动导入。AI 试穿另需单次同意，普通效果图保存 7 天，固定人物参考随账号私密保存，可更新或注销清除。</p>
           </div>
           <ul class="privacy-points">
             <li><svg aria-hidden="true"><use href="#i-camera"/></svg><div><b>由你决定何时上传</b><span>抠图、识别与取主色在浏览器里完成。点击保存衣物或档案时，照片私密保存到账号。主动使用 AI 试穿并同意后，本次所选照片才发送给图像服务商，服务商的数据处理政策仍适用。</span></div></li>
@@ -587,7 +587,7 @@
           <details><summary>为什么要注册？账号存在哪里？</summary><p>每个账号拥有独立的云端衣橱、收藏、档案和 AI 权益。用账号和密码登录其他设备即可继续；旧版设备账号需先验证旧密码，再主动导入云端。</p></details>
           <details><summary>忘记密码怎么办？</summary><p>注册时网页会给你一个找回码，在登录页点「忘记密码」，用找回码就能重设密码。找回码丢了，可以在登录状态下到「个人档案 · 账号与安全」里换一个新的。</p></details>
           <details><summary>我的衣服保存在哪里？</summary><p>云同步开通后，保存的资料归属于账号。换设备登录同一账号后刷新衣橱即可看到。旧版资料仍在原浏览器，可在「我的」验证旧密码后导入；也支持导出和导入备份。</p></details>
-          <details><summary>我的照片会上传到网上吗？</summary><p>抠图、识别在浏览器完成；点击保存衣物或档案后，照片会私密保存到当前云端账号。旧衣橱只在你主动导入后上传。使用 AI 试穿另需勾选同意，将本次所选照片发送给图像服务生成效果图。生成图保存 7 天，与衣橱照片分开保存。</p></details>
+          <details><summary>我的照片会上传到网上吗？</summary><p>抠图、识别在浏览器完成；点击保存衣物或档案后，照片会私密保存到当前云端账号。旧衣橱只在你主动导入后上传。使用 AI 试穿另需勾选同意，将本次所选照片发送给图像服务生成效果图。普通效果图保存 7 天；固定人物参考随账号私密保存，更新人物、修改面部或体型档案、注销账号时清除旧参考。</p></details>
           <details><summary>需要付费吗？</summary><p>衣橱管理、识别、规则搭配、收藏和备份继续免费。真人 AI 效果图每个新云端账号免费 3 次，之后可用支付宝按次购买（0.5 元/次），或购买月卡 10 元、季卡 25 元、年卡 88.88 元，会员有效期内不限次、不自动续费。生成失败退回次数。</p></details>
           <details><summary>天气是自动获取的吗？</summary><p>目前不是。选择季节会先套用一个参考温度，再拖动滑块改成当天的实际温度即可；实际温度优先于季节名称。</p></details>
           <details><summary>一定要给每件衣服拍照吗？</summary><p>不用。可以只填写名称、类别、颜色和季节；没有照片的单品会显示成对应颜色的衣架，同样参与搭配。</p></details>
@@ -637,7 +637,7 @@
         <a class="cell" href="./register.html">注册</a>
         <a class="cell" href="https://github.com/kakssjs/sister-yichu" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
-      <p class="footer-note">人物形象照、拼贴里的单品图和登录 / 注册页的背景照都是 AI 生成的风格示意，不是真实用户、在售商品或本人试穿效果；示例衣橱的单品照片来自 Unsplash（Unsplash License），只用来演示。自动识别使用开源模型 segformer_b2_clothes 与 CLIP（经 transformers.js 在你的浏览器里运行）。云端衣橱、收藏和档案归属于账号，照片私密保存；旧设备衣橱可主动导入，云同步未开通时仍留在原浏览器。AI 试穿只在你主动同意后发送所选照片，生成图私密保存 7 天。</p>
+      <p class="footer-note">人物形象照、拼贴里的单品图和登录 / 注册页的背景照都是 AI 生成的风格示意，不是真实用户、在售商品或本人试穿效果；示例衣橱的单品照片来自 Unsplash（Unsplash License），只用来演示。自动识别使用开源模型 segformer_b2_clothes 与 CLIP（经 transformers.js 在你的浏览器里运行）。云端衣橱、收藏和档案归属于账号，照片私密保存；旧设备衣橱可主动导入，云同步未开通时仍留在原浏览器。AI 试穿只在你主动同意后发送所选照片，普通效果图保存 7 天，固定人物参考随账号私密保存，可更新或注销清除。</p>
       <details class="footer-credits">
         <summary>示例单品照片署名</summary>
         <ul id="photoCredits"></ul>
