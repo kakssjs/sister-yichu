@@ -27,9 +27,9 @@ export async function reserve(db, userId, requestKey) {
   await expirePending(db, userId);
   const id = crypto.randomUUID();
   try {
-    const result = await run(db, `INSERT INTO generations(id,user_id,request_key,charge,created_at)
-      SELECT ?,id,?,CASE WHEN subscription_expires>? THEN 'member' WHEN free_used<3 THEN 'free' ELSE 'credit' END,?
-      FROM users WHERE id=? AND disabled=0 AND (subscription_expires>? OR free_used<3 OR credits>0)
+    const result = await run(db, `INSERT INTO generations(id,user_id,request_key,charge,created_at,admin_run)
+      SELECT ?,id,?,CASE WHEN is_admin=1 OR subscription_expires>? THEN 'member' WHEN free_used<3 THEN 'free' ELSE 'credit' END,?,is_admin
+      FROM users WHERE id=? AND disabled=0 AND (is_admin=1 OR subscription_expires>? OR free_used<3 OR credits>0)
       AND NOT EXISTS(SELECT 1 FROM generations WHERE user_id=? AND status='pending')`,
     id, requestKey, now(), now(), userId, now(), userId);
     if (!result.meta.changes) {

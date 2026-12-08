@@ -69,7 +69,7 @@ export function signedResponsePart(raw, name) {
 }
 export async function queryOrder(env, id, fetcher = fetch) {
   const params = parameters(env, 'alipay.trade.query', { out_trade_no: id }); params.sign = await sign(params, env.ALIPAY_PRIVATE_KEY);
-  const response = await fetcher(gateway(env), { method: 'POST', body: new URLSearchParams(params), signal: AbortSignal.timeout(15000) });
+  const response = await fetcher(gateway(env), { method: 'POST', body: new URLSearchParams(params), redirect: 'manual', signal: AbortSignal.timeout(15000) });
   if (!response.ok) fail(502, '支付宝暂时无法查询，请稍后重试');
   const raw = new TextDecoder().decode(await limitedBody(response, 128 * 1024));
   let data; try { data = JSON.parse(raw); } catch { fail(502, '支付宝响应格式不正确'); }
@@ -94,6 +94,7 @@ export async function notify(request, env) {
 }
 const publicOrder = o => ({ id: o.id, plan: o.plan, amountFen: o.amount_fen, status: o.status, createdAt: o.created_at });
 export async function createOrder(request, env, user) {
+  if (user.is_admin === 1) fail(400, '管理员可无限次试穿，无需购买套餐');
   if (!configured(env)) fail(503, '支付宝收款尚未开通，请稍后再购买');
   if (!env.IMAGE_API_KEY || !imageStorageReady(env)) fail(503, 'AI 效果图服务尚未开通，暂不接受购买');
   await rate(env.DB, 'orders:' + user.id, 10, 600);

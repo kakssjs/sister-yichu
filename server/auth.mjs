@@ -25,7 +25,8 @@ async function session(db, userId) {
 }
 export function entitlement(user) {
   return { id: user.id, username: user.username, freeRemaining: 3 - user.free_used, credits: user.credits,
-    subscriptionExpires: user.subscription_expires, member: user.subscription_expires > now() };
+    subscriptionExpires: user.subscription_expires, member: user.subscription_expires > now(), admin: user.is_admin === 1,
+    unlimited: user.is_admin === 1 || user.subscription_expires > now() };
 }
 export async function auth(request, env, action) {
   if (action === 'logout') {

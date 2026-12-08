@@ -62,9 +62,9 @@
   function render() {
     authForm.hidden = !!user; $('cloudLogout').hidden = !user; $('cloudHistory').hidden = !user;
     $('cloudLogout').disabled = generating || buying;
-    $('cloudBalance').textContent = user ? user.username + ' · 免费剩余 ' + user.freeRemaining + ' 次 · 已购剩余 ' + user.credits + ' 次 · ' +
+    $('cloudBalance').textContent = user?.admin ? user.username + ' · 管理员 · AI 试穿不限次数，无需购买套餐' : user ? user.username + ' · 免费剩余 ' + user.freeRemaining + ' 次 · 已购剩余 ' + user.credits + ' 次 · ' +
       (user.member ? '会员至 ' + date(user.subscriptionExpires) : '暂无有效会员') : '登录后查看免费次数和会员权益。';
-    document.querySelectorAll('[data-buy]').forEach(function (button) { button.disabled = !service.paymentsReady || buying; });
+    document.querySelectorAll('[data-buy]').forEach(function (button) { button.disabled = !service.paymentsReady || buying || !!user?.admin; });
     authForm.querySelectorAll('button[type=submit]').forEach(function (button) { button.disabled = !service.accountsReady; });
     var personReady = renderPersonSource();
     $('tryonGenerate').disabled = !service.imagesReady || generating || !personReady || state.generations.some(function (g) { return g.status === 'pending'; });
@@ -201,7 +201,7 @@
   });
   tryonForm.addEventListener('submit', async function (event) {
     event.preventDefault(); if (needLogin() || generating) return;
-    if (!user.member && user.freeRemaining < 1 && user.credits < 1) { message('tryonStatus', '次数已用完，请在下方用支付宝购买。'); return; }
+    if (!user.admin && !user.member && user.freeRemaining < 1 && user.credits < 1) { message('tryonStatus', '次数已用完，请在下方用支付宝购买。'); return; }
     var chosenView = tryonForm.elements.view?.value || 'front';
     var chosenPersonSource = personSource(), useProfile = chosenPersonSource === 'profile' || !!tryonForm.elements.useProfile?.checked;
     generating = true; polls = 0; render(); message('tryonStatus', '正在准备照片，随后开始生成，请保持页面打开…');
