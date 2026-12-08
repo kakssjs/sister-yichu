@@ -22,7 +22,10 @@ for(const name of ['_routes.json','_headers'])fs.copyFileSync(path.join(root,'pu
 console.log('Prepared GitHub Pages in docs/: '+files.length+' public homepage files, no private data.');
 // Pages 的 Git 集成仍使用旧版 Wrangler；用仓库锁定的版本提前编译 Worker，
 // 让官方支付宝 SDK 的 Node 兼容适配与本机验证一致。产物不进入 Git。
+// wrangler.jsonc 的 no_bundle 必须保持为 true：上传时再次打包会被旧版
+// Pages 发布工具注入不支持 createSign 的 crypto 垫片。
 const deploymentConfig=JSON.parse(fs.readFileSync(path.join(root,'wrangler.jsonc'),'utf8'));
+if(deploymentConfig.no_bundle!==true)throw Error('Pages must upload the precompiled Worker without rebundling.');
 require('node:child_process').execFileSync(process.execPath,[
   path.join(root,'node_modules/wrangler/bin/wrangler.js'),'pages','functions','build',path.join(root,'functions'),
   '--outdir',path.join(destination,'_worker.js'),

@@ -1,6 +1,7 @@
 {
   "name": "weave-fit-web",
   "pages_build_output_dir": "./docs",
+  "no_bundle": true,
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [{ "binding": "DB", "database_name": "weave-fit-billing", "database_id": "56e8fec7-b6b5-4239-ba4d-a143e383f6d3", "migrations_dir": "migrations" }],
