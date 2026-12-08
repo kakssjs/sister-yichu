@@ -75,6 +75,8 @@ pnpm build
 
 本项目使用仓库内的 `wrangler.jsonc` 作为非敏感部署配置来源，CLI 和 Git 自动构建使用同样的兼容日期、标记及绑定。密钥通过 Pages 控制台 Secret 或 Wrangler Secret 单独管理。直接在控制台拖拽 `docs` 静态目录不会编译仓库根目录的 Functions；需要 Git 构建或 Wrangler CLI。
 
+构建脚本会先同步公开资产，再使用仓库锁定的 Wrangler 将 Functions 编译至被 Git 忽略的 `docs/_worker.js/`。Cloudflare 使用这一标准高级模式 Worker，避免平台内置旧版打包器无法识别支付宝 SDK 间接依赖中的新 Node 模块。该目录是服务端部署产物，不含运行时 Secret，也不作为普通静态文件公开。
+
 已有 Pages Git 集成可在推送生产分支后触发构建；手动部署命令如下：
 
 ```sh

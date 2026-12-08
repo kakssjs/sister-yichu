@@ -20,3 +20,12 @@ fs.writeFileSync(path.join(destination,'.nojekyll'),'');
 // Functions 位于仓库根目录 functions/，由 Cloudflare Pages 编译；发布目录只放公开资产。
 for(const name of ['_routes.json','_headers'])fs.copyFileSync(path.join(root,'public-config',name),path.join(destination,name));
 console.log('Prepared GitHub Pages in docs/: '+files.length+' public homepage files, no private data.');
+// Pages 的 Git 集成仍使用旧版 Wrangler；用仓库锁定的版本提前编译 Worker，
+// 让官方支付宝 SDK 的 Node 兼容适配与本机验证一致。产物不进入 Git。
+const deploymentConfig=JSON.parse(fs.readFileSync(path.join(root,'wrangler.jsonc'),'utf8'));
+require('node:child_process').execFileSync(process.execPath,[
+  path.join(root,'node_modules/wrangler/bin/wrangler.js'),'pages','functions','build',path.join(root,'functions'),
+  '--outdir',path.join(destination,'_worker.js'),
+  '--compatibility-date',deploymentConfig.compatibility_date,
+  '--compatibility-flags',...deploymentConfig.compatibility_flags
+],{cwd:root,stdio:'inherit'});

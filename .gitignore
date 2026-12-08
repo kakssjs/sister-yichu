@@ -20,3 +20,4 @@ Thumbs.db
 .validation/
 /.alipay-sandbox.json
 /.alipay-sandbox.*
+/docs/_worker.js/
