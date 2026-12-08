@@ -37,9 +37,11 @@ export async function verifyNotify(params, env) {
   try { return paymentSdk(env).checkNotifySignV2(params); } catch { return false; }
 }
 function gateway(env) { return env.ALIPAY_SANDBOX === 'true' ? 'https://openapi-sandbox.dl.alipaydev.com/gateway.do' : 'https://openapi.alipay.com/gateway.do'; }
+// 支付宝要求北京时间；Worker 的 UTC 时区不能作为 SDK 的默认时间来源。
+function alipayTimestamp() { return new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' '); }
 function parameters(env, method, biz) {
   return { app_id: env.ALIPAY_APP_ID, method, format: 'JSON', charset: 'utf-8', sign_type: 'RSA2',
-    timestamp: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' '), version: '1.0', biz_content: JSON.stringify(biz) };
+    timestamp: alipayTimestamp(), version: '1.0', biz_content: JSON.stringify(biz) };
 }
 export function amountFen(value) {
   if (typeof value !== 'string' || !/^\d{1,9}(\.\d{1,2})?$/.test(value)) return -1;
@@ -115,6 +117,7 @@ export async function notify(request, env) {
 const publicOrder = o => ({ id: o.id, plan: o.plan, amountFen: o.amount_fen, status: o.status, createdAt: o.created_at, refundedAt: o.refunded_at || 0 });
 export function paymentForm(env, order, origin) {
   const options = {
+    timestamp: alipayTimestamp(),
     returnUrl: origin + '/?order=' + order.id + '#ai-studio',
     bizContent: { out_trade_no: order.id, seller_id: env.ALIPAY_SELLER_ID,
       total_amount: (order.amount_fen / 100).toFixed(2), subject: '穿搭魔镜 · ' + PLANS[order.plan].name,
