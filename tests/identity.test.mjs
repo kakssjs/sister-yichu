@@ -19,12 +19,41 @@ async function setup() {
   await databasePhotos(env.DB).put(face, png(7), { httpMetadata: { contentType: 'image/png' } });
   return { env, owner };
 }
-function request(view = 'front') {
+function request(view = 'front', items) {
   const form = new FormData(); form.set('personSource', 'profile'); form.set('useProfile', 'yes'); form.set('consent', 'yes'); form.set('view', view);
-  form.append('garment', new Blob([png(3)], { type: 'image/png' }), 'garment.png');
+  for (let i = 0; i < (items?.length || 1); i++) form.append('garment', new Blob([png(3 + i)], { type: 'image/png' }), 'garment-' + i + '.png');
+  if (items) form.set('garmentManifest', JSON.stringify(items));
   return new Request(origin + '/api/generate', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: form });
 }
 async function state(env, owner) { return identityState(env, owner.id, await savedTryonReference(env, owner.id)); }
+
+test('generic skirt descriptions stay paired with the right image before and after fixing the person', async () => {
+  const { env, owner } = await setup();
+  const items = [{ name: '白色T恤', category: '上装' }, { name: '白色下装', category: '下装' }, { name: '鞋子', category: '鞋履' }];
+  for (const fixed of [false, true]) await generate(request('front', items), env, owner, async (url, options) => {
+    const body = JSON.parse(options.body), content = body.input.messages[0].content, prompt = content.at(-1).text;
+    const offset = fixed ? 2 : 1;
+    for (let i = 0; i < items.length; i++) {
+      assert.equal(content[offset + i].image, encoded(3 + i));
+      assert.ok(prompt.includes(JSON.stringify({ image: '图' + (offset + i + 1), ...items[i] })));
+    }
+    assert.ok(prompt.includes('短裙不能变长裤')); assert.ok(prompt.includes('禁止默认补长裤'));
+    assert.equal(prompt.includes('搭配简洁中性色长裤'), false);
+    assert.equal(body.parameters.prompt_extend, false);
+    return result(11);
+  });
+});
+
+test('a mismatched or malformed garment manifest is rejected before reserving any generation', async () => {
+  for (const manifest of ['[]', '{', '[null]', JSON.stringify([{ name: '裙子', category: '下装' }, { name: '鞋', category: '鞋履' }])]) {
+    const { env, owner } = await setup(), original = request(), form = await original.formData();
+    form.set('garmentManifest', manifest);
+    const invalid = new Request(original.url, { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: form });
+    await assert.rejects(generate(invalid, env, owner, () => assert.fail('must not call provider')), { status: 400 });
+    assert.equal((await first(env.DB, 'SELECT count(*) AS n FROM generations')).n, 0);
+    assert.equal((await first(env.DB, 'SELECT free_used FROM users')).free_used, 0);
+  }
+});
 
 test('subsequent angles reuse the original full-body anchor, original face and seed rather than the previous outfit result', async () => {
   const { env, owner } = await setup(); let seed, calls = 0;
@@ -38,7 +67,7 @@ test('subsequent angles reuse the original full-body anchor, original face and s
         assert.equal(body.parameters.seed, seed);
         assert.equal(content[0].image, encoded(11)); assert.equal(content[1].image, encoded(7)); assert.equal(content[2].image, encoded(3));
         assert.ok(content.at(-1).text.includes('只修改本次所选衣服与拍摄角度'));
-        assert.ok(content.at(-1).text.includes('未更换的必要下装与鞋履保持原穿着'));
+        assert.ok(content.at(-1).text.includes('对应部位的旧衣服必须完全替换'));
       }
       return result(marker);
     });

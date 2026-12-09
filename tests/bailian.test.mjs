@@ -159,7 +159,7 @@ test('Bailian sends the person first and all five garments, stores chunked priva
     const body = JSON.parse(options.body), content = body.input.messages[0].content;
     assert.equal(body.model, 'qwen-image-2.1-turbo'); assert.equal(content.length, 7);
     assert.match(content[0].image, /^data:image\/png;base64,/); assert.ok(content[6].text.includes('第一张'));
-    assert.deepEqual(body.parameters, { n: 1, size: '1024*1536', response_format: 'b64_json', prompt_extend: true, watermark: false });
+    assert.deepEqual(body.parameters, { n: 1, size: '1024*1536', response_format: 'b64_json', prompt_extend: false, watermark: false });
     return result();
   };
   const key = crypto.randomUUID(), data = await (await generate(formRequest(key, 5), env, owner, fetcher)).json();

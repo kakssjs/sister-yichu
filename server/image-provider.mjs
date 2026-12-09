@@ -49,7 +49,7 @@ export async function editImage(env, { person, garments, prompt, identityFace, i
     body = JSON.stringify({
       model: env.IMAGE_MODEL || 'qwen-image-2.1-turbo',
       input: { messages: [{ role: 'user', content }] },
-      parameters: { n: 1, size: '1024*1536', response_format: 'b64_json', prompt_extend: identitySeed === undefined, watermark: false,
+      parameters: { n: 1, size: '1024*1536', response_format: 'b64_json', prompt_extend: false, watermark: false,
         ...(identitySeed === undefined ? {} : { seed: identitySeed }) }
     });
   } else {
