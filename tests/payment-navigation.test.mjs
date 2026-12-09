@@ -18,13 +18,13 @@ class Element {
   focus() { this.focused = true; }
   scrollIntoView() { this.scrolled = true; }
 }
-async function browser({ initialOrder, signedIn = true, postError, gate } = {}) {
+async function browser({ initialOrder, signedIn = true, postError, gate, freeRemaining = 3 } = {}) {
   const nodes = new Map(), requests = [], navigation = [], storage = new Map(), windowEvents = {};
   const get = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); };
   get('cloudAuth').elements = { username: new Element(), password: new Element(), recoveryCode: new Element() };
   get('tryonForm').elements = { person: new Element(), consent: new Element(), garments: new Element() };
   const plans = Object.keys(amounts).map(plan => Object.assign(new Element(), { dataset: { buy: plan } }));
-  const currentUser = { id: 'test-user', username: 'buyer', freeRemaining: 3, credits: 0, member: false, admin: false };
+  const currentUser = { id: 'test-user', username: 'buyer', freeRemaining, credits: 0, member: false, admin: false };
   let me = signedIn ? currentUser : null;
   if (initialOrder) storage.set('weave-ai-order', JSON.stringify({ username: 'buyer', id: initialOrder.id }));
   const location = { href: origin + '/#ai-studio', origin, assign(url) {
@@ -83,6 +83,13 @@ test('a repeated tap while creating an order sends one request and opens one che
   assert.equal(page.requests.filter(r => r.method === 'POST').length, 1);
   assert.equal(page.plans.every(b => b.disabled), true);
   release(); await first;
+  assert.equal(page.navigation.length, 1);
+});
+
+test('a buyer without free or purchased attempts sees the membership choices automatically', async () => {
+  const page = await browser({ freeRemaining: 0 });
+  assert.equal(page.get('membershipPanel').open, true);
+  await page.click('single');
   assert.equal(page.navigation.length, 1);
 });
 

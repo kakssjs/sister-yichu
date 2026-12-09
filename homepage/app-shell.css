@@ -38,4 +38,97 @@ html:has(.weave-app){scroll-padding-top:100px;scroll-behavior:auto;background:#f
 .app-sync-banner{display:flex;align-items:center;gap:15px;padding:10px 42px;border-bottom:1px solid #e2e9da;background:#eef3e7;color:#61784f;font-size:12px}.app-sync-banner span{flex:1}.app-sync-banner button,.app-sync-banner a{border:0;background:transparent;color:inherit;white-space:nowrap;text-decoration:underline;text-underline-offset:3px;font-size:12px}.app-sync-banner.is-warning{background:#fcf4df;color:#8b7040;border-color:#f0e2bb}.app-cloud-account-tools{background:#fff;border:1px solid var(--app-line);border-radius:14px;padding:26px;margin-top:24px}.app-cloud-account-tools h2{font-size:20px}.app-cloud-account-tools p{color:#79816f;font-size:13px;margin:10px 0 18px}.app-cloud-account-tools form{display:grid;gap:15px;max-width:600px}.app-cloud-account-tools label{display:grid;gap:7px;font-size:13px}.app-cloud-account-tools select,.app-cloud-account-tools input:not([type=checkbox]){width:100%;min-height:44px;border:1px solid #dce3d3;background:#fff;border-radius:8px;padding:8px 12px;font-size:16px}.app-cloud-account-tools .app-migration-consent{display:flex;align-items:start;gap:10px;font-size:12px;color:#79816f}.app-migration-consent input{margin-top:4px;accent-color:var(--app-green)}.app-cloud-account-tools form>button{justify-self:start}body:not([data-app-page=profile]) .app-cloud-account-tools{display:none}body[data-app-page=profile] .app-sync-banner button,body[data-app-page=add] .app-sync-banner button,body[data-app-page=ai-studio] .app-sync-banner button{display:none}
 @media(max-width:760px){.app-sync-banner{padding:10px 20px;align-items:start;font-size:11px;gap:10px}.app-sync-banner button,.app-sync-banner a{font-size:11px}.app-cloud-account-tools{padding:20px 17px}.app-cloud-account-tools h2{font-size:18px}}
 .weave-app .recovery-code{overflow-wrap:anywhere;word-break:break-all;font-size:18px}
+/* Compact everyday screens; secondary controls remain available in disclosures. */
+.app-disclosure{margin:18px 0;border:1px solid var(--app-line);border-radius:12px;background:#fff;min-width:0}
+.app-disclosure>summary{display:flex;align-items:center;gap:12px;min-height:48px;padding:14px 18px;list-style:none;cursor:pointer;color:#42523b;font-size:14px;font-weight:600}
+.app-disclosure>summary::-webkit-details-marker{display:none}
+.app-disclosure>summary::after{content:'+';margin-left:auto;flex-shrink:0;font-size:20px;font-weight:400;color:#6d7d5d}
+.app-disclosure[open]>summary::after{content:'−'}
+.app-disclosure:not([open])>:not(summary){display:none!important}
+.app-disclosure>summary>span{font-size:12px;font-weight:400;color:#738064}
+.app-disclosure-body{padding:4px 18px 18px}
+.app-disclosure-body>.form-grid{margin:0}
+.app-disclosure-body>.pf-styles{margin-bottom:0}
+.weave-app .app-panel-route>.app-page-heading .app-eyebrow,.weave-app .app-panel-route>.app-page-heading h1+p{display:none}
+.app-page-heading h1{margin-top:0}
+.app-home-heading{margin-bottom:20px}
+.app-primary-nav small,.app-side-bottom>span{display:none}
+.app-home-main>#appHomeMore{margin-top:24px;background:transparent}
+#appHomeMore .app-home-styles{margin-top:10px}
+#appHomeMore .app-closet-preview{margin-top:24px}
+.app-editorial-copy>p:not(.app-hero-kicker){display:none}
+.app-editorial-copy h2{margin-bottom:18px}
+.app-quick-card small{display:none}
+.app-quick-card{min-height:70px}
+.weave-app .closet-panel{min-height:360px}
+body[data-app-page=closet] .side-tab[data-view=profile]{display:none}
+body[data-app-page=profile] .closet-side,body[data-app-page=profile] .closet-head{display:none}
+body[data-app-page=profile] .closet-panel{grid-template-columns:1fr;min-height:0}
+body:not([data-app-page=profile]) #appDataTools{display:none}
+#appDataTools .side-tools{display:flex;flex-wrap:wrap;gap:12px;margin:0}
+#appDataTools .side-tool{width:auto;min-height:44px;padding:10px 14px;border:1px solid var(--app-line);background:#f8faf4}
+#appDataTools .app-cloud-account-tools{margin-top:18px;padding:16px 0 0;border:0;border-top:1px solid var(--app-line);border-radius:0}
+#appDataTools .app-cloud-account-tools h2{font-size:15px}
+#appDataTools .app-cloud-account-tools p{margin-bottom:10px}
+.app-profile-tools{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+body:not([data-app-page=profile]) .app-sync-banner:not(.is-warning){display:none}
+body[data-app-page=profile] .app-sync-banner button{display:inline-block}
+.weave-app .cloud-account.is-signed-in{display:block;padding:15px 20px}
+.weave-app .cloud-account.is-signed-in>div{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap}
+.cloud-account.is-signed-in h3,.cloud-account.is-signed-in .account-intro,.cloud-account.is-signed-in #cloudLogout{display:none}
+.weave-app .cloud-account.is-signed-in #cloudBalance{margin:0;flex:1;min-width:220px;font-size:13px;color:#4f6243}
+.ai-account-links{display:flex;gap:8px 18px;flex-wrap:wrap}
+.ai-account-links a{display:inline-flex;align-items:center;min-height:36px;font-size:12px;color:#526d42;text-decoration:underline;text-underline-offset:4px}
+.cloud-account:not(.is-signed-in) .ai-account-links{display:none}
+.weave-app .ai-upload>h3{display:none}
+.weave-app .tryon-source-options small{display:none}
+.weave-app .tryon-source-options .tryon-angle-choice>span{padding:11px 6px}
+.weave-app .tryon-angle-options small{font-size:10px}
+.weave-app .tryon-saved-person{padding:12px;gap:12px}
+.weave-app .tryon-saved-person img{width:56px;height:74px}
+.weave-app .tryon-saved-person .app-disclosure{border:0;background:transparent;margin:5px 0 0}
+.weave-app .tryon-saved-person .app-disclosure>summary{padding:0;min-height:34px;font-size:12px;font-weight:500}
+.weave-app .tryon-saved-person .app-disclosure-body{padding:0 0 4px}
+.weave-app #tryonExtras{margin:0;background:#fafbf7}
+.weave-app #tryonExtras .app-disclosure-body{display:grid;gap:16px}
+.weave-app .ai-workspace{margin-bottom:24px}
+.weave-app .ai-preview:has(#tryonPlaceholder:not([hidden])){min-height:140px;padding:22px}
+.weave-app #tryonPlaceholder h3{font-size:20px;margin-bottom:8px}
+.weave-app .membership-panel{padding:0;background:#fafbf7;scroll-margin-top:86px}
+.weave-app .membership-panel>.pricing-heading,.weave-app .membership-panel>.pricing-grid,.membership-rules{margin:0 18px 18px}
+.weave-app .membership-panel>.pricing-heading{padding-top:8px}
+.weave-app .membership-panel .pricing-heading h3{font-size:19px}
+.weave-app .membership-panel .price-card{padding:17px 15px;gap:9px}
+.weave-app .membership-panel .price-card p:not(.price){margin:0}
+.weave-app .membership-panel .price-card .button{min-height:44px}
+.membership-rules>summary{cursor:pointer;font-size:12px;color:#687a56;padding:8px 0}
+.membership-rules p{margin-top:8px}
+.app-inline-more{position:relative;margin:0;background:#fff}
+.app-inline-more>summary{padding:8px 12px;font-size:12px;min-height:40px}
+.app-inline-more .app-disclosure-body{position:absolute;right:0;top:100%;z-index:12;display:grid;gap:8px;min-width:160px;background:#fff;border:1px solid var(--app-line);border-radius:10px;padding:10px;box-shadow:0 8px 24px #26331d12}
+.weave-app #profileExtras,.weave-app #itemExtras{margin:16px 0}
+.weave-app #weatherExtras{margin-bottom:0;background:#fafbf7}
+.weave-app #weatherExtras .field-group{margin:0}
+.weave-app .form-status:empty{display:none}
+@media(max-width:760px){
+  .app-page-heading{margin-bottom:18px}
+  .app-disclosure>summary{font-size:13px;padding:13px 15px}
+  .app-disclosure>summary>span{font-size:10px}
+  .app-disclosure-body{padding:0 15px 15px}
+  .app-quick-card{min-height:76px;justify-content:center;gap:7px}
+  .app-home-rail{gap:14px}
+  .app-profile-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .weave-app .cloud-account.is-signed-in{padding:12px 15px}
+  .weave-app .cloud-account.is-signed-in>div{display:block}
+  .ai-account-links{gap:0 19px;margin-top:4px}
+  .ai-account-links a{min-height:38px}
+  .weave-app .ai-upload{padding:18px 15px}
+  .weave-app .membership-panel>.pricing-heading{display:none}
+  .weave-app .membership-panel>.pricing-grid,.membership-rules{margin:0 12px 12px}
+  .weave-app .membership-panel .price-card{padding:15px 12px;gap:9px}
+  .weave-app .membership-panel .price-card h4{font-size:16px}
+  .weave-app .membership-panel .price-card .price strong{font-size:29px}
+  .weave-app .membership-panel .price-card p:not(.price){font-size:11px;line-height:1.6}
+  .weave-app .membership-panel .price-card .button{font-size:11px;padding:9px 4px}
+}
 @media(max-width:760px){.app-page-heading:not(.app-home-heading){flex-direction:column;align-items:stretch;gap:15px}.app-page-actions{justify-content:flex-start}.app-mode-tabs a{white-space:nowrap}.app-style-apply{left:14px;right:auto}.weave-app .temp-bands li{white-space:nowrap;font-size:10px}}

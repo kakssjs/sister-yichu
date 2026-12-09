@@ -40,6 +40,37 @@
   var accountCard=doc.createElement('div');accountCard.className='app-profile-summary';accountCard.hidden=true;accountCard.innerHTML='<div class="app-profile-icon">'+icon('profile')+'</div><div><h2 id="appProfileName">欢迎来到你的穿搭空间</h2><p id="appProfileHint">登录账号，让衣橱随你换设备。</p></div><div class="app-profile-links"><a href="./login.html" data-guest>登录</a><a href="./register.html" data-guest>注册</a><button type="button" data-member data-logout hidden>退出账号</button></div>';
   panels.closet.insertBefore(accountCard,closetBlock);
   var profileLinks=doc.createElement('div');profileLinks.className='app-profile-tools';profileLinks.hidden=true;profileLinks.innerHTML='<a href="#ai-studio">'+icon('styles')+'AI 账号与会员'+icon('chevron')+'</a><a href="#faq">'+icon('help')+'使用帮助'+icon('chevron')+'</a><a href="#privacy">'+icon('leaf')+'隐私与数据'+icon('chevron')+'</a><button type="button" data-app-install>'+icon('download')+'添加到桌面'+icon('chevron')+'</button>';panels.closet.appendChild(profileLinks);
+  // 只整理展示层：移动现有节点，保留表单、字段 ID、事件与所有功能。
+  function disclosure(parent,title,nodes,before,id){
+    var details=doc.createElement('details');details.className='app-disclosure';if(id)details.id=id;
+    var summary=doc.createElement('summary');summary.textContent=title;details.appendChild(summary);
+    var body=doc.createElement('div');body.className='app-disclosure-body';details.appendChild(body);
+    parent.insertBefore(details,before||null);nodes.filter(Boolean).forEach(function(node){body.appendChild(node);});return details;
+  }
+  function fieldGrid(ids){
+    var grid=doc.createElement('div');grid.className='form-grid';
+    ids.forEach(function(id){var field=$(id);if(field)grid.appendChild(field.closest('label'));});return grid;
+  }
+  shell.querySelector('.app-side-note').remove();
+  home.querySelector('.app-ai-promo').remove();
+  home.querySelector('.app-home-heading .app-soft-link').remove();
+  home.querySelector('.app-home-heading>div>p:last-child').remove();
+  var homeStyles=home.querySelector('.app-home-styles'),homeCloset=home.querySelector('.app-closet-preview');
+  disclosure(home.querySelector('.app-home-main'),'更多灵感与最近衣物',[homeStyles,homeCloset],homeStyles,'appHomeMore');
+  var profileForm=$('profileForm'),profileExtras=fieldGrid(['pfGender','pfShape','pfSkin','pfHair','pfBmi']);
+  disclosure(profileForm,'外观与风格偏好（选填）',[profileExtras,$('pfStyles').closest('fieldset')],profileForm.querySelector('.form-actions'),'profileExtras');
+  disclosure($('itemForm'),'主色与备注（选填）',[fieldGrid(['itemHex','itemNote'])],$('itemForm').querySelector('.form-actions'),'itemExtras');
+  var season=$('wSeasons').closest('fieldset');disclosure(season.parentNode,'季节快捷设置',[season],null,'weatherExtras');
+  var mixMore=disclosure($('mixShuffle').parentNode,'更多',[$('mixPoster'),$('mixReset')],null,'mixMore');mixMore.classList.add('app-inline-more');
+  var tryon=$('tryonForm');
+  disclosure(tryon,'更多试穿设置',[tryon.querySelector('.tryon-profile-card'),tryon.querySelector('textarea[name=outfit]').closest('label')],tryon.querySelector('input[name=consent]').closest('label'),'tryonExtras');
+  var reference=$('tryonSavedPerson').querySelector('div');
+  disclosure(reference,'人物参考设置',Array.from(reference.querySelectorAll('a,button')),null,'identitySettings');
+  var dataTools=disclosure(panels.closet,'数据与备份',[closetBlock.querySelector('.side-tools')],null,'appDataTools');
+  dataTools.querySelector('.app-disclosure-body').id='appDataToolsBody';
+  profileLinks.querySelector('a[href="#ai-studio"]').textContent='会员与次数';
+  profileLinks.querySelector('a[href="#ai-studio"]').dataset.appOpen='membershipPanel';
+  var historyLink=doc.createElement('a');historyLink.href='#ai-studio';historyLink.dataset.appOpen='cloudHistory';historyLink.innerHTML=icon('heart')+'订单与效果图'+icon('chevron');profileLinks.insertBefore(historyLink,profileLinks.children[1]);
   // 旧展示区保留在文档里，所需的照片和功能面板已移动到 App 页面。
   Array.from(main.children).forEach(function(node){if(!node.classList.contains('app-route')){node.hidden=true;node.classList.add('app-legacy');}});
   var footer=doc.querySelector('body>footer');if(footer)footer.hidden=true;
@@ -72,8 +103,15 @@
     updateSummary();
   }
   function navigate(key,options){var changed=location.hash!=='#'+key;if(changed)history.pushState({weaveApp:true},'', '#'+key);show(key,options||{});}
-  window.WeaveAppShell={navigate:navigate,reveal:function(el){var panel=el.closest('[data-app-route]');if(panel&&panel.hidden)navigate(panel.dataset.appRoute);},accountChanged:function(){if(active==='profile')bridge.setView('profile');updateSummary();}};
+  function unfold(el){for(var node=el;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;}
+  window.WeaveAppShell={navigate:navigate,reveal:function(el){var panel=el.closest('[data-app-route]');if(panel&&panel.hidden)navigate(panel.dataset.appRoute);unfold(el);},accountChanged:function(){if(active==='profile')bridge.setView('profile');updateSummary();}};
   doc.addEventListener('click',function(event){
+    var opener=event.target.closest('[data-app-open]');if(opener){
+      var target=$(opener.dataset.appOpen);if(!target)return;event.preventDefault();
+      var targetPanel=target.closest('[data-app-route]');if(targetPanel&&targetPanel.hidden)navigate(targetPanel.dataset.appRoute);
+      if(target.hidden&&target.id==='cloudHistory')target=$('cloudAuth');unfold(target);
+      requestAnimationFrame(function(){target.scrollIntoView({behavior:'smooth',block:'start'});var focus=target.querySelector('summary,input');if(focus)focus.focus({preventScroll:true});});return;
+    }
     var style=event.target.closest('[data-app-style]');if(style){event.preventDefault();bridge.useStyle(style.dataset.appStyle);navigate('weather',{focus:true});return;}
     var viewButton=event.target.closest('.side-tab[data-view]');if(viewButton){navigate(viewButton.dataset.view==='profile'?'profile':'closet',{view:viewButton.dataset.view});return;}
     var link=event.target.closest('a[href^="#"]');if(!link)return;

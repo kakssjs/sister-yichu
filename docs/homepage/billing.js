@@ -73,6 +73,8 @@
   }
   function render() {
     authForm.hidden = !!user; $('cloudLogout').hidden = !user; $('cloudHistory').hidden = !user;
+    if ($('aiAccountCard')) $('aiAccountCard').classList.toggle('is-signed-in', !!user);
+    if ($('membershipPanel') && user && !user.admin && !user.member && user.freeRemaining < 1 && user.credits < 1) $('membershipPanel').open = true;
     $('cloudLogout').disabled = generating || buying;
     $('cloudBalance').textContent = user?.admin ? user.username + ' · 管理员 · AI 试穿不限次数，无需购买套餐' : user ? user.username + ' · 免费剩余 ' + user.freeRemaining + ' 次 · 已购剩余 ' + user.credits + ' 次 · ' +
       (user.member ? '会员至 ' + date(user.subscriptionExpires) : '暂无有效会员') : '登录后查看免费次数和会员权益。';
@@ -307,8 +309,9 @@
       service = await api('/api/status');
       if ($('imageServiceName')) $('imageServiceName').textContent = service.imageProvider === 'bailian' ? '阿里云百炼 AI 图像服务' : 'AI 图像服务';
       message('cloudService', !service.accountsReady ? '云端 AI 服务尚未开通，暂不接受购买。' : !service.imagesReady ? 'AI 图像服务正在配置，暂不接受购买。' : !service.paymentsReady ? 'AI 试穿可体验，支付宝收款尚未开通，暂不接受购买。' : service.sandbox ? '当前为支付宝沙箱测试环境，不是真实收款。' : '新账号免费体验 3 次 · 仅支持支付宝 · 生成失败退回次数');
+      $('cloudService').hidden = !!(service.accountsReady && service.imagesReady && service.paymentsReady && !service.sandbox);
       await refresh(); restorePending();
-    } catch (e) { message('cloudService', e.message); }
+    } catch (e) { $('cloudService').hidden = false; message('cloudService', e.message); }
     render();
   })();
   window.addEventListener('weave:account-changed',function(){refresh().catch(function(error){message('cloudAuthStatus',error.message);});});
