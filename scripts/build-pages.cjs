@@ -10,7 +10,7 @@ const catalogPhotos=fs.readdirSync(path.join(root,'outfit-independent/public/cat
 const files=['index.html','login.html','register.html','download.html','manifest.webmanifest','app-sw.js',
   ...['home.css','home.js','app-shell.css','app-shell.js','cloud-account-ui.js','billing.css','billing.js','download.css','download.js','local-store.js','store.js','account.js','recognize.js','clip-type-vectors.json'].map(n=>'homepage/'+n),
   ...photos,
-  ...['icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','style-guide.js','outfit-plan.js','garment-rules.js','shopping.js','look-reference.js','shopping-catalog-data.js','shopping-catalog.js'].map(n=>'outfit-independent/public/'+n),
+  ...['icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','wardrobe-categories.js','style-guide.js','outfit-plan.js','garment-rules.js','shopping.js','look-reference.js','shopping-catalog-data.js','shopping-catalog.js'].map(n=>'outfit-independent/public/'+n),
   ...catalogPhotos];
 for(const file of files)if(!fs.statSync(path.join(root,file),{throwIfNoEntry:false})?.isFile())throw Error('Missing homepage asset: '+file);
 // docs/homepage 与 docs/outfit-independent 只由本脚本生成：先清空再复制，主页不再使用的旧文件不会留在发布目录；docs/ 下的其他文件保持不变。

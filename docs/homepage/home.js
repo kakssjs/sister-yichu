@@ -48,7 +48,7 @@
   var weatherNames={'晴':'晴','多云':'多云','大风':'大风','小雨':'小雨','雨雪':'雨雪'};
 
   /* ---------- 衣橱数据：示例衣橱 + 当前账号的衣橱。source 决定看天穿衣和自己滑着搭用哪一个 ---------- */
-  var CATEGORIES=['上装','外套','下装','连衣裙','鞋履','包袋','配饰','其他'],SEASONS=['四季','春季','夏季','秋季','冬季','春秋','春夏','秋冬'];
+  var CATEGORIES=window.WardrobeCategories.categories,SEASONS=['四季','春季','夏季','秋季','冬季','春秋','春夏','秋冬'];
   var me=null,mine=[],saved=[],source='sample',index={};
   function reindex(){index={};closet.concat(mine).forEach(function(item){index[String(item.id)]=item;});}
   function find(id){return index[String(id)]||null;}
@@ -311,7 +311,7 @@
 
   /* ---------- 01 拍照入橱：添加 / 修改 / 删除我的单品（需要登录） ---------- */
   var form=$('itemForm'),formGate=$('formGate'),f={},editing=null,pending=null,photoToken=0,nameTouched=false,colorTyped=false,categoryTouched=false,seasonTouched=false,deleteArmed=null;
-  var NOUNS={'上装':'上衣','外套':'外套','下装':'下装','连衣裙':'连衣裙','鞋履':'鞋','包袋':'包','配饰':'配饰','其他':'单品'};
+  var NOUNS={'上装':'上衣','外套':'外套','下装':'下装','连衣裙':'连衣裙','鞋履':'鞋','包袋':'包','帽子':'帽子','围巾':'围巾','腰带':'腰带','首饰':'首饰','眼镜':'眼镜','袜子':'袜子','手套':'手套','配饰':'配饰','其他':'单品'};
   function suggestedName(){return (f.color.value.trim()||colorName(f.hex.value))+(NOUNS[f.category.value]||'单品');}
   function setStatus(html,error){if(!f.status)return;f.status.classList.toggle('is-error',!!error);f.status.innerHTML=html;}
   function showPreview(src){

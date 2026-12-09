@@ -14,6 +14,7 @@
   }
   function categoryFor(item){
     var name=String(item.name||''),category=String(item.category||'');
+    if(/^(帽子|围巾|腰带|首饰|眼镜|袜子|手套|配饰)$/.test(category))return '配饰';
     if(/连衣裙|衬衫裙|吊带裙|背心裙/.test(name)||/连衣裙/.test(category))return '连衣裙';
     if(/裙|裤/.test(name))return '下装';
     if(/外套|大衣|夹克|羽绒服|棉服|风衣|西装/.test(name))return '外套';

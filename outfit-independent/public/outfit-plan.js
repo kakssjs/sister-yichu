@@ -2,6 +2,7 @@
 (function(root){
 'use strict';
 var guide=typeof module==='object'&&module.exports?require('./style-guide.js'):root.OutfitStyleGuide;
+var taxonomy=typeof module==='object'&&module.exports?require('./wardrobe-categories.js'):root.WardrobeCategories;
 var defaults={'春季':18,'夏季':30,'秋季':18,'冬季':5};
 var stylePatterns={
  '极简':/极简|纯色|直筒|无领|无图案/,
@@ -157,7 +158,7 @@ function validate(plan,wardrobe,o){
  if(!Array.isArray(plan.items)||!Array.isArray(plan.gaps))return ['搭配单品格式不正确'];
  var c=climateFor(o),all=plan.items.map(function(i){return wardrobe.find(function(w){return i&&String(w.id)===String(typeof i==='object'?i.id:i);});}).filter(Boolean).concat(plan.gaps.filter(function(i){return i&&typeof i==='object';})),reasons=all.map(function(i){var r=unsuitable(i,c)||occasionMismatch(i,o?.occasion);return r?'「'+i.name+'」'+r:'';}).filter(Boolean);
  if(plan.items.some(function(i){return !i||!wardrobe.some(function(w){return String(w.id)===String(typeof i==='object'?i.id:i);});}))reasons.push('搭配引用了不存在的衣橱单品');
- if(plan.gaps.some(function(i){return !i||typeof i!=='object'||typeof i.name!=='string'||!i.name.trim()||!['上装','下装','外套','连衣裙','鞋履','包袋','配饰','其他'].includes(i.category);}))reasons.push('推荐单品缺少有效名称或类别');
+ if(plan.gaps.some(function(i){return !i||typeof i!=='object'||typeof i.name!=='string'||!i.name.trim()||!taxonomy.categories.includes(i.category);}))reasons.push('推荐单品缺少有效名称或类别');
  var groups=new Set(all.map(group));if(!groups.has('dress')&&(!groups.has('top')||!groups.has('bottom')))reasons.push('方案需要完整上装与下装');if(!groups.has('shoes'))reasons.push('方案缺少鞋履');
  if(groups.has('dress')&&groups.has('bottom'))reasons.push('连衣裙与另一件下装重复，请选择一个主体');
  if(c.needsOuter&&!groups.has('outer'))reasons.push('当前温度或风力需要外搭');

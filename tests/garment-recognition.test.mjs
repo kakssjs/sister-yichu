@@ -99,3 +99,29 @@ test('unavailable models keep an explicit uncertain result without inventing a t
   assert.equal(unknown.product, null);
   assert.equal(unknown.attributes.needsReview, true);
 });
+
+test('accessories classify into specific categories instead of tops or a single generic accessory bucket', async () => {
+  for(const [id,label,category] of [['cap','Hat','帽子'],['scarf','Scarf','围巾'],['belt','Belt','腰带'],['sunglasses','Sunglasses','眼镜'],['socks','Socks','袜子'],['gloves','Glove','手套'],['jewelry',null,'首饰']]){
+    const result=await resultFor(label?[layer(label)]:[],async()=>predictions([id,.95],['other',.05]));
+    assert.equal(result.attributes.category,category);
+    if(!label)assert.equal(result.product,null,'jewelry without a matching parser mask keeps its original photo');
+  }
+});
+
+test('legacy generic accessories and specific manual categories remain authoritative', async () => {
+  for(const category of ['配饰','首饰','帽子','袜子','手套']){
+    const result=await resultFor([layer('Upper-clothes')],async(_,candidates)=>{
+      assert.equal(candidates.some(t=>t.category==='上装'),false);
+      const type=candidates.find(t=>t.id!=='other');return predictions([type.id,.95],['other',.05]);
+    },{category});
+    assert.equal(result.attributes.category,category);assert.equal(result.product,null);
+  }
+});
+
+test('uncertain scarves and hats never inherit a conflicting shirt or dress mask', async () => {
+  for(const [label,prediction] of [['Upper-clothes',predictions(['scarf',.38],['cardigan',.2],['sweater',.17],['other',.05])],['Dress',predictions(['other',.1],['beret',.09],['belt',.08])]]){
+    const result=await resultFor([layer(label)],async()=>prediction);
+    assert.equal(result.attributes.category,'其他');assert.equal(result.attributes.needsReview,true);
+    assert.equal(result.product,null);assert.equal(result.mask,null);
+  }
+});

@@ -16,7 +16,7 @@
 
   var STYLES = ['极简', '街头', '学院', '甜酷', '轻熟', '度假', '复古', '田园复古', '运动'];
   var OCCASIONS = ['日常通勤', '约会', '朋友聚会', '面试', '周末出行', '旅行', '校园上课', '运动', '正式晚宴'];
-  var CATEGORIES = ['全部', '上装', '下装', '外套', '连衣裙', '鞋履', '包袋', '配饰', '其他'];
+  var CATEGORIES = ['全部'].concat(window.WardrobeCategories.categories);
   var TITLES = {
     today: ['DAILY LOOK', '今日搭配'],
     closet: ['MY WARDROBE', '我的衣橱'],

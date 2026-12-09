@@ -27,6 +27,20 @@ export function client(env,legacy={}){
 const environment=()=>({DB:database(),WARDROBE:bucket(),IMAGES:bucket(),WARDROBE_ENABLED:'true',APP_ORIGIN:origin});
 const item=(id,owner,name='白色衬衫')=>({id,owner,name,category:'上装',season:'四季',hex:'#ffffff',image:png,original:png,created:1});
 
+test('accessory categories and photos survive cloud sync, editing and another device without changing legacy accessories',async()=>{
+  const env=environment(),a=client(env),b=client(env);
+  const {person}=await a.store.register({username:'accessory_owner',password:'test-password-123'});
+  const categories=['帽子','围巾','腰带','首饰','眼镜','袜子','手套','配饰'];
+  for(const [i,category] of categories.entries())await a.store.put('items',{...item('acc-'+i,person.id,category),category});
+  await b.store.login({username:'accessory_owner',password:'test-password-123'});
+  const rows=await b.store.all('items');
+  assert.deepEqual(Array.from(rows,i=>i.category).sort(),categories.slice().sort());
+  for(const row of rows)assert.deepEqual(new Uint8Array(await row.image.arrayBuffer()),new Uint8Array(await png.arrayBuffer()));
+  const edited=rows.find(i=>i.category==='配饰');await b.store.put('items',{...edited,category:'首饰',name:'银色项链'});
+  const updated=(await a.store.all('items')).find(i=>i.id===edited.id);
+  assert.equal(updated.category,'首饰');assert.equal(updated.name,'银色项链');
+});
+
 test('two isolated clients share one account, including clothing photos, favorites and profile',async()=>{
   const env=environment(),a=client(env),b=client(env);
   const {person,recoveryCode}=await a.store.register({username:'wardrobe_user',password:'test-password-123'});

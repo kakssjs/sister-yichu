@@ -3,14 +3,16 @@
    这里不做模型推理和图片编解码：分割结果与像素由调用方提供。像素为 RGBA（image = {data, info:{width,height}}），mask 为 0/255 的 Uint8Array。 */
 (function(root){
 'use strict';
+const taxonomy=typeof module==='object'&&module.exports?require('./wardrobe-categories.js'):root.WardrobeCategories;
 const groups={
   '上装':['Upper-clothes'], '外套':['Upper-clothes'],
   '下装':['Pants','Skirt'], '连衣裙':['Dress'],
   '鞋履':['Left-shoe','Right-shoe'], '包袋':['Bag'],
-  '配饰':['Hat','Sunglasses','Belt','Scarf']
+  '帽子':['Hat'],'围巾':['Scarf'],'腰带':['Belt'],'首饰':[],'眼镜':['Sunglasses'],'袜子':['Socks'],'手套':['Glove'],
+  '配饰':['Hat','Sunglasses','Belt','Scarf','Socks','Glove']
 };
 const garmentLabels=Object.values(groups).flat();
-const CATEGORIES=['上装','下装','外套','连衣裙','鞋履','包袋','配饰','其他'];
+const CATEGORIES=taxonomy.categories;
 // Suggestions describe visible style, never brand, exact fabric, price or actual warmth.
 const types=[
  ['tshirt','a short sleeved T-shirt','短袖T恤','上装','夏季',['短袖','休闲']],
@@ -50,15 +52,19 @@ const types=[
  ['backpack','a backpack bag','双肩包','包袋','四季',[]],
  ['shoulderbag','a small shoulder bag','单肩包','包袋','四季',[]],
  ['totebag','a tote bag','托特包','包袋','四季',[]],
- ['scarf','a winter scarf','围巾','配饰','秋冬',[]],
- ['cap','a baseball cap','棒球帽','配饰','四季',[]],
- ['beanie','a warm knitted beanie hat','针织帽','配饰','冬季',['针织']],
- ['sunglasses','a pair of sunglasses','太阳镜','配饰','春夏',[]],
- ['belt','a belt','腰带','配饰','四季',[]],
- ['jewelry','a necklace or jewelry accessory','首饰配饰','配饰','四季',[]],
+ ['scarf','a winter scarf','围巾','围巾','秋冬',[]],
+ ['cap','a baseball cap','棒球帽','帽子','四季',[]],
+ ['beret','a beret hat','贝雷帽','帽子','四季',[]],
+ ['beanie','a warm knitted beanie hat','针织帽','帽子','冬季',['针织']],
+ ['sunglasses','a pair of sunglasses','太阳镜','眼镜','春夏',[]],
+ ['glasses','a pair of optical eyeglasses','眼镜','眼镜','四季',[]],
+ ['belt','a belt','腰带','腰带','四季',[]],
+ ['jewelry','a necklace or jewelry accessory','首饰','首饰','四季',[]],
+ ['socks','a pair of socks','袜子','袜子','四季',[]],
+ ['gloves','a pair of gloves','手套','手套','秋冬',[]],
  ['other','an empty scene, scenery, food or a household object, not a clothing item','待确认单品','其他','四季',[]]
 ].map(([id,label,name,category,season,tags])=>({id,label,name,category,season,tags}));
-const labelCategory={'Upper-clothes':'上装','Pants':'下装','Skirt':'下装','Dress':'连衣裙','Left-shoe':'鞋履','Right-shoe':'鞋履','Bag':'包袋','Hat':'配饰','Sunglasses':'配饰','Belt':'配饰','Scarf':'配饰'};
+const labelCategory={'Upper-clothes':'上装','Pants':'下装','Skirt':'下装','Dress':'连衣裙','Left-shoe':'鞋履','Right-shoe':'鞋履','Bag':'包袋','Hat':'帽子','Sunglasses':'眼镜','Belt':'腰带','Scarf':'围巾','Socks':'袜子','Glove':'手套'};
 
 /* ---------- 抠图：选出该类别的衣物区域并清理 ---------- */
 function selectedMask(segments,category,width,height){
@@ -198,7 +204,7 @@ function categoryEvidence(predictions){
 function chooseType(predictions,coarse,forced){
  const ranked=rankedTypes(predictions);
  const top=ranked[0],picked=top&&types.find(t=>t.label===top.label),margin=top?top.score-(ranked[1]?.score||0):0;
- const compatible=!picked||coarse==='其他'||picked.category===coarse||['上装','外套','连衣裙'].includes(picked.category)&&['上装','外套','连衣裙'].includes(coarse);
+ const compatible=!picked||coarse==='其他'||picked.category===coarse||coarse==='配饰'&&taxonomy.isAccessory(picked.category)||['上装','外套','连衣裙'].includes(picked.category)&&['上装','外套','连衣裙'].includes(coarse);
  const review=!picked||picked.category==='其他'||top.score<.24||margin<.055||!compatible;
  if(!picked||!compatible||(picked.category==='其他'&&coarse!=='其他'))return {type:{name:coarse==='鞋履'?'鞋子':coarse==='其他'?'待确认单品':coarse,category:forced||coarse,season:'四季',tags:[]},review:true};
  return {type:{...picked,category:forced||picked.category},review};
@@ -213,18 +219,20 @@ async function analyzeGarment(image,{category,segment,makeProduct,classify}){
  const warnings=[];let layers=[];try{layers=await segment(image);}catch{warnings.push('衣物轮廓暂未识别，已保留原图。');}
  const detected=subject(layers,image,category);let product=null,cutoutMessage='';
  let predictions=[];
- const candidates=category?types.filter(t=>t.category===category||t.id==='other'):types;
+ const candidates=category?types.filter(t=>t.category===category||category==='配饰'&&taxonomy.isAccessory(t.category)||t.id==='other'):types;
  // 先看完整原图，再决定类别和抠图区域，避免错误分割把裤腿裁成上衣。
  try{predictions=await classify(null,candidates);}catch{warnings.push('款式识别暂不可用，已按可见轮廓填写大类，请检查名称和季节。');}
  const standalone=!detected.hasPerson&&!detected.multiple,evidence=categoryEvidence(predictions);
- const uncertain=!category&&!detected.hasPerson&&evidence.ambiguous;
+ const top=rankedTypes(predictions)[0],topType=top&&types.find(t=>t.label===top.label);
+ const accessoryConflict=topType&&taxonomy.isAccessory(topType.category)&&topType.category!==detected.category&&!evidence.category;
+ const uncertain=!category&&!detected.hasPerson&&(evidence.ambiguous||standalone&&top&&(topType.id==='other'||top.score<.24||accessoryConflict));
  const coarse=category||(uncertain?'其他':standalone&&evidence.category||detected.category);
  let choice=chooseType(uncertain?[]:predictions,coarse,category);
  let selected=subject(layers,image,choice.type.category);
  if(!uncertain&&selected.mask)try{product=await makeProduct(choice.type.category,layers);}catch(e){cutoutMessage=e.status?e.message:'暂未生成完整单品图，保留原图。';}
  // 真人或多件衣物的照片仍以选定区域为主体，防止把整套穿搭中的另一件当目标。
  if(!standalone&&product){
-   const focused=candidates.filter(t=>t.id==='other'||t.category===coarse||['上装','外套'].includes(t.category)&&['上装','外套'].includes(coarse));
+   const focused=candidates.filter(t=>t.id==='other'||t.category===coarse||coarse==='配饰'&&taxonomy.isAccessory(t.category)||['上装','外套'].includes(t.category)&&['上装','外套'].includes(coarse));
    try{choice=chooseType(await classify(product,focused),coarse,category);}catch{warnings.push('局部款式暂不确定，请核对所选单品。');choice.review=true;}
    if(choice.type.category!==selected.category){selected=subject(layers,image,choice.type.category);product=null;
      if(selected.mask)try{product=await makeProduct(choice.type.category,layers);cutoutMessage='';}catch(e){cutoutMessage=e.status?e.message:'保留原图。';}
