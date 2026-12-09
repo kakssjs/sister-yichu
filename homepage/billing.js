@@ -23,6 +23,18 @@
     pendingOrder = null; paymentUrl = ''; $('paymentPending').hidden = true;
     try { sessionStorage.removeItem('weave-ai-order'); } catch (_) {}
   }
+  function enterCheckout(data, account) {
+    if (!user || user.username !== account) throw new Error('账号已切换，请刷新订单记录后继续付款。');
+    var order = data.order, expected = new URL('/api/orders/' + encodeURIComponent(order.id) + '/checkout', location.href);
+    if (new URL(data.paymentUrl, location.href).href !== expected.href) throw new Error('付款地址异常，请从订单记录重试。');
+    pendingOrder = order.id; paymentUrl = expected.href; polls = 0; savePending();
+    message('paymentSummary', planNames[order.plan] + ' · ¥' + (order.amountFen / 100).toFixed(2) + ' · 订单 ' + pendingOrder);
+    $('paymentLink').href = paymentUrl; $('paymentLink').hidden = false; $('paymentPending').hidden = false;
+    message('paymentStatus', '正在前往支付宝官方收银台…若未跳转，可点击“前往支付宝付款”。');
+    schedule();
+    // 同页进入服务端结账页，由该页自动提交支付宝表单，手机端无需弹窗或二次点击。
+    window.location.assign(paymentUrl);
+  }
   function personSource() { return tryonForm.elements.personSource?.value || 'upload'; }
   function renderPersonSource() {
     if (!$('tryonSavedPerson')) return true;
@@ -84,12 +96,13 @@
         pendingOrder = order.id; paymentUrl = ''; polls = 0; savePending(); checkPayment().catch(function (e) { message('paymentStatus', e.message); }); schedule();
       }));
       if (order.status === 'pending' && order.createdAt > Date.now() / 1000 - 30 * 60) li.appendChild(button('继续付款', async function () {
+        if (buying) return;
+        var account = user.username; buying = true; render();
         try {
           var data = await post('/api/orders/' + order.id + '/pay');
-          pendingOrder = order.id; paymentUrl = data.paymentUrl; polls = 0; savePending();
-          $('paymentLink').href = paymentUrl; $('paymentLink').hidden = false; $('paymentPending').hidden = false;
-          message('paymentStatus', '已恢复原订单，请点击“前往支付宝付款”。'); schedule();
+          enterCheckout(data, account);
         } catch (e) { message('paymentStatus', e.message); }
+        finally { buying = false; render(); }
       }));
       if (order.status === 'pending') li.appendChild(button('取消未付款订单', async function () {
         try { var data = await post('/api/orders/' + order.id + '/close');
@@ -244,16 +257,19 @@
   document.querySelectorAll('[data-buy]').forEach(function (b) {
     b.addEventListener('click', async function () {
       if (needLogin() || buying) return;
-      if (pendingOrder) { message('paymentStatus', '请先处理当前订单，或从最近订单查询结果。'); return; }
+      var current = state.orders.find(function (order) { return order.status === 'pending' && (!pendingOrder || order.id === pendingOrder); });
+      if ((pendingOrder && !current) || (current && current.plan !== b.dataset.buy)) {
+        message('paymentStatus', '还有其他待处理订单，请先查询或取消原订单，再购买新的套餐。');
+        $('paymentPending').scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+      }
+      var account = user.username, label = b.textContent;
+      b.textContent = '正在前往支付宝…';
       buying = true; render(); message('paymentStatus', '正在创建支付宝订单…');
       try {
-        var data = await post('/api/orders', { plan: b.dataset.buy });
-        pendingOrder = data.order.id; paymentUrl = data.paymentUrl; polls = 0; savePending();
-        $('paymentSummary').textContent = planNames[data.order.plan] + ' · ¥' + (data.order.amountFen / 100).toFixed(2) + ' · 订单 ' + pendingOrder;
-        $('paymentLink').href = paymentUrl; $('paymentLink').hidden = false; $('paymentPending').hidden = false;
-        message('paymentStatus', '订单已创建，点击下方按钮，前往支付宝官方收银台付款。'); await refresh(); schedule();
+        var data = current ? await post('/api/orders/' + current.id + '/pay') : await post('/api/orders', { plan: b.dataset.buy });
+        enterCheckout(data, account);
       } catch (e) { message('paymentStatus', e.message); }
-      finally { buying = false; render(); }
+      finally { buying = false; b.textContent = label; render(); }
     });
   });
   async function checkPayment() {
@@ -285,6 +301,7 @@
     if (pendingOrder) { polls = 0; checkPayment().catch(function (e) { message('paymentStatus', e.message); }); schedule(); }
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && user) refresh().then(restorePending).catch(function () {}); });
+  window.addEventListener('pageshow', function (event) { if (event.persisted && user) refresh().then(restorePending).catch(function () {}); });
   (async function () {
     try {
       service = await api('/api/status');
