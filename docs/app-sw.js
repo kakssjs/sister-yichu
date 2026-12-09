@@ -1,8 +1,9 @@
 'use strict';
-const CACHE='weave-fit-app-v7';
+const CACHE='weave-fit-app-v8';
 const ROOT=new URL('./',self.location.href);
 const CORE=['./','index.html','homepage/app-shell.css','homepage/app-shell.js','homepage/home.css','homepage/home.js','homepage/billing.css','homepage/billing.js','homepage/local-store.js','homepage/store.js','homepage/cloud-account-ui.js','manifest.webmanifest','outfit-independent/public/icon.svg','outfit-independent/public/style-guide.js','outfit-independent/public/outfit-plan.js','outfit-independent/public/garment-rules.js','outfit-independent/public/shopping.js','outfit-independent/public/look-reference.js','outfit-independent/public/shopping-catalog-data.js','outfit-independent/public/shopping-catalog.js'];
 CORE.push('outfit-independent/public/wardrobe-categories.js');
+CORE.push('homepage/atelier.css');
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE.map(p=>new URL(p,ROOT).href))).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('weave-fit-app-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',event=>{

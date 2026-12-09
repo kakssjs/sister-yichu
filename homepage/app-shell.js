@@ -9,7 +9,7 @@
   var navs=[['home','今日','home'],['closet','我的衣橱','closet'],['weather','搭配工作台','weather'],['styles','穿搭灵感','styles'],['ai-studio','AI 试穿','ai'],['profile','我的','profile']];
   function navMarkup(mobile){return navs.filter(function(n){return !mobile||n[0]!=='weather';}).map(function(n){return '<a href="#'+n[0]+'" data-app-nav="'+n[0]+'">'+icon(n[2])+'<span>'+(mobile?({'closet':'衣橱','styles':'灵感','ai-studio':'AI 试穿'}[n[0]]||n[1]):n[1])+'</span>'+(n[0]==='ai-studio'&&!mobile?'<small>3 次免费</small>':'')+'</a>';}).join('');}
   var shell=doc.createElement('div');shell.className='app-frame';
-  shell.innerHTML='<aside class="app-sidebar"><a class="app-brand" href="#home">'+icon('closet')+'<span>穿搭魔镜<small>WEAVE FIT</small></span></a><p class="app-nav-label">我的穿搭空间</p><nav class="app-primary-nav" aria-label="应用导航">'+navMarkup(false)+'</nav><a class="app-side-note" href="#ai-studio"><span>'+icon('styles')+'<b>试试你的下一套穿搭</b></span><p>新账号免费生成 3 次<br>先看看穿在你身上的样子</p><span class="app-note-link">了解 AI 试穿 '+icon('chevron')+'</span></a><div class="app-side-bottom"><a href="#faq">'+icon('help')+'使用帮助</a><button type="button" data-app-install>'+icon('download')+'添加到桌面</button><span>把喜欢的日常，穿在身上。</span></div></aside><div class="app-workspace"><header class="app-topbar"><div><span class="app-mobile-brand">穿搭魔镜</span><span id="appBreadcrumb">我的穿搭空间</span><span class="app-top-date" id="appDate"></span></div><div class="app-top-actions"><a class="app-add-button" href="#add">'+icon('plus')+'<span>添加衣物</span></a><a href="#profile" class="app-avatar" aria-label="打开我的档案" id="appAvatar">'+icon('profile')+'</a></div></header></div><nav class="app-bottom-nav" aria-label="手机应用导航">'+navMarkup(true)+'</nav>';
+  shell.innerHTML='<aside class="app-sidebar"><a class="app-brand" href="#home">'+icon('closet')+'<span>穿搭魔镜<small>WEAVE FIT</small></span></a><p class="app-nav-label">我的穿搭空间</p><nav class="app-primary-nav" aria-label="应用导航">'+navMarkup(false)+'</nav><a class="app-side-note" href="#ai-studio"><span>'+icon('styles')+'<b>试试你的下一套穿搭</b></span><p>新账号免费生成 3 次<br>先看看穿在你身上的样子</p><span class="app-note-link">了解 AI 试穿 '+icon('chevron')+'</span></a><div class="app-side-bottom"><a href="#faq">'+icon('help')+'使用帮助</a><button type="button" data-app-install>'+icon('download')+'添加到桌面</button><span>把喜欢的日常，穿在身上。</span></div></aside><div class="app-workspace"><header class="app-topbar"><div><span class="app-mobile-brand">穿搭魔镜</span><span id="appBreadcrumb">我的穿搭空间</span><span class="app-top-date" id="appDate"></span></div><div class="app-top-actions"><a class="app-add-button" href="#add" aria-label="添加衣物">'+icon('plus')+'<span>添加衣物</span></a><a href="#profile" class="app-avatar" aria-label="打开我的档案" id="appAvatar">'+icon('profile')+'</a></div></header></div><nav class="app-bottom-nav" aria-label="手机应用导航">'+navMarkup(true)+'</nav>';
   doc.body.insertBefore(shell,main);shell.querySelector('.app-workspace').appendChild(main);
   main.classList.add('app-content');
   var home=doc.createElement('section');home.id='appHome';home.className='app-route app-home';home.dataset.appRoute='home';
@@ -57,6 +57,18 @@
   home.querySelector('.app-home-heading>div>p:last-child').remove();
   var homeStyles=home.querySelector('.app-home-styles'),homeCloset=home.querySelector('.app-closet-preview');
   disclosure(home.querySelector('.app-home-main'),'更多灵感与最近衣物',[homeStyles,homeCloset],homeStyles,'appHomeMore');
+  var homeMain=home.querySelector('.app-home-main'),todayCard=home.querySelector('.app-today-plan');
+  homeMain.prepend(todayCard);todayCard.classList.add('atelier-today');
+  todayCard.querySelector('h2').innerHTML=icon('sun')+'今日穿搭';
+  todayCard.querySelector('.app-reference-label').textContent='从衣橱里挑一套';
+  todayCard.querySelector('.app-primary-action').innerHTML='展开这套搭配 '+icon('chevron');
+  home.querySelector('.app-home-heading h1').textContent='今天，穿点喜欢的。';
+  var categories=doc.createElement('nav');categories.className='atelier-home-categories';categories.setAttribute('aria-label','按分类打开衣橱');
+  categories.innerHTML=['上装','下装','鞋履','配饰','外套','全部'].map(function(category){return '<a href="#closet" data-app-category="'+category+'"><span>'+window.WardrobeCategories.symbol(category)+'</span><b>'+(category==='全部'?'全部衣物':category)+'</b></a>';}).join('');
+  homeMain.insertBefore(categories,homeMain.querySelector('.app-editorial'));
+  homeMain.insertBefore(homeMain.querySelector('.app-quick-grid'),homeMain.querySelector('.app-editorial'));
+  var note=doc.createElement('div');note.className='atelier-photo-heading';note.innerHTML='<div><small>STYLE NOTES</small><h2>给日常一点灵感</h2></div><a href="#styles">更多风格 '+icon('chevron')+'</a>';
+  homeMain.insertBefore(note,homeMain.querySelector('.app-editorial'));
   var profileForm=$('profileForm'),profileExtras=fieldGrid(['pfGender','pfShape','pfSkin','pfHair','pfBmi']);
   disclosure(profileForm,'外观与风格偏好（选填）',[profileExtras,$('pfStyles').closest('fieldset')],profileForm.querySelector('.form-actions'),'profileExtras');
   disclosure($('itemForm'),'主色与备注（选填）',[fieldGrid(['itemHex','itemNote'])],$('itemForm').querySelector('.form-actions'),'itemExtras');
@@ -106,6 +118,7 @@
   function unfold(el){for(var node=el;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;}
   window.WeaveAppShell={navigate:navigate,reveal:function(el){var panel=el.closest('[data-app-route]');if(panel&&panel.hidden)navigate(panel.dataset.appRoute);unfold(el);},accountChanged:function(){if(active==='profile')bridge.setView('profile');updateSummary();}};
   doc.addEventListener('click',function(event){
+    var categoryLink=event.target.closest('[data-app-category]');if(categoryLink){event.preventDefault();navigate('closet');bridge.filterCloset(categoryLink.dataset.appCategory);return;}
     var opener=event.target.closest('[data-app-open]');if(opener){
       var target=$(opener.dataset.appOpen);if(!target)return;event.preventDefault();
       var targetPanel=target.closest('[data-app-route]');if(targetPanel&&targetPanel.hidden)navigate(targetPanel.dataset.appRoute);

@@ -719,7 +719,7 @@
   }
 
   /* ---------- 04 我的衣橱：我的衣橱 / 示例衣橱 / 搭配收藏 / 个人档案；选哪个衣橱，看天穿衣和自己滑着搭就用哪个 ---------- */
-  var closetView='sample',closetFilter='全部',closetNoteTimer=null;
+  var closetView='sample',closetFilter='全部',closetQuery='',closetSort='recent',closetNoteTimer=null;
   var closetPanel=$('closetPanel'),closetChips=$('closetChips'),closetGrid=$('closetGrid'),savedList=$('savedList'),closetEmpty=$('closetEmpty'),profilePane=$('profilePane');
   function renderCounts(){if($('mineCount'))$('mineCount').textContent=mine.length;if($('savedCount'))$('savedCount').textContent=saved.length;window.dispatchEvent(new Event('weave:updated'));}
   function countText(list){var n=closetFilter==='全部'?list.length:list.filter(function(i){return i.category===closetFilter;}).length;return (closetFilter==='全部'?'共 ':closetFilter+' · ')+n+' 件';}
@@ -732,6 +732,7 @@
     renderCounts();
     var heading=$('closetHeading'),count=$('closetCount');
     closetChips.hidden=true;closetGrid.hidden=true;savedList.hidden=true;closetEmpty.hidden=true;profilePane.hidden=true;
+    $('closetToolbar').hidden=closetView==='profile'||closetView==='saved';
     if(closetView==='profile'){
       heading.textContent='个人档案';count.textContent=me?me.nickname:'未登录';
       if(!me){closetEmpty.hidden=false;closetEmpty.innerHTML=loginPrompt+'这里可以填写身高、体重、肤色和常穿风格。';return;}
@@ -746,26 +747,27 @@
         var thumbs=look.ids.slice(0,4).map(function(id,i){var item=find(id);return '<span title="'+esc(item?item.name:look.names[i]||'')+'">'+visual(item)+'</span>';}).join('');
         var names=look.ids.map(function(id,i){var item=find(id);return item?item.name:(look.names[i]||'已删除的单品');}).join(' ＋ ');
         var when=new Date(look.created);
-        return '<li><div class="saved-thumbs">'+thumbs+'</div><p>'+esc(names)+'<small>'+esc(look.context)+' · '+(look.source==='mine'?'我的衣橱':'示例衣橱')+' · '+(when.getMonth()+1)+'月'+when.getDate()+'日</small></p><div class="saved-actions"><button type="button" data-apply="'+esc(look.id)+'">放进自己搭</button><button type="button" data-poster="'+esc(look.id)+'">导出参考图</button><button type="button" data-unsave="'+esc(look.id)+'">删除</button></div></li>';
+        return '<li><div class="saved-thumbs">'+thumbs+'</div><p><strong title="'+esc(names)+'">'+esc(names)+'</strong><small>'+esc(look.context)+' · '+(look.source==='mine'?'我的衣橱':'示例衣橱')+' · '+(when.getMonth()+1)+'月'+when.getDate()+'日</small></p><div class="saved-actions"><button type="button" data-apply="'+esc(look.id)+'">放进自己搭</button><button type="button" data-poster="'+esc(look.id)+'">导出参考图</button><button type="button" data-unsave="'+esc(look.id)+'">删除</button></div></li>';
       }).join('');
       return;
     }
     var list=closetView==='mine'?mine:closet;
     heading.textContent=closetView==='mine'?(me?me.nickname+'的衣橱':'我的衣橱'):'示例衣橱';
     if(closetView==='mine'&&!me){count.textContent='未登录';closetEmpty.hidden=false;closetEmpty.innerHTML=loginPrompt+'就能把自己的衣服拍进来。登录前可以先切到「示例衣橱」，把每个功能都试一遍。';return;}
-    if(closetFilter!=='全部'&&!list.some(function(i){return i.category===closetFilter;}))closetFilter='全部';
-    var cats=['全部'].concat(CATEGORIES.filter(function(cat){return list.some(function(i){return i.category===cat;});}));
+    if(closetFilter!=='全部'&&!CATEGORIES.includes(closetFilter))closetFilter='全部';
+    var cats=['全部'].concat(CATEGORIES),matches=window.WardrobeCategories.matches;
     closetChips.hidden=!list.length;closetGrid.hidden=false;
-    closetChips.innerHTML=cats.map(function(cat){var n=cat==='全部'?list.length:list.filter(function(i){return i.category===cat;}).length;return '<button type="button" data-cat="'+cat+'" aria-pressed="'+(cat===closetFilter)+'">'+cat+'<small>'+n+'</small></button>';}).join('');
-    var shown=list.filter(function(i){return closetFilter==='全部'||i.category===closetFilter;});
+    closetChips.innerHTML=cats.map(function(cat){var n=list.filter(function(i){return matches(i.category,cat);}).length;return '<button type="button" data-cat="'+cat+'" aria-pressed="'+(cat===closetFilter)+'"><span class="atelier-category-icon">'+window.WardrobeCategories.symbol(cat)+'</span><span>'+cat+'</span><small>'+n+'</small></button>';}).join('');
+    var shown=list.filter(function(i){return matches(i.category,closetFilter)&&(!closetQuery||[i.name,i.color,i.category,i.note].join(' ').toLocaleLowerCase().includes(closetQuery));});
+    shown.sort(function(a,b){return closetSort==='name'?a.name.localeCompare(b.name,'zh-CN'):closetSort==='category'?CATEGORIES.indexOf(a.category)-CATEGORIES.indexOf(b.category)||a.name.localeCompare(b.name,'zh-CN'):(Number(b.created)||0)-(Number(a.created)||0);});
     var add=closetView==='mine'?'<li class="add-tile"><button type="button" data-add aria-label="添加一件衣服"><span class="closet-tile">'+icon('i-plus')+'</span><b>添加一件</b><small>拍照或选图</small></button></li>':'';
     closetGrid.innerHTML=add+shown.map(function(item){
       var hint=closetView==='mine'?'，点一下修改':item.category==='包袋'?'，包袋会在规则搭配里自动搭配':'，放进自己滑着搭';
       return '<li><button type="button" data-id="'+esc(item.id)+'" aria-label="'+esc(item.name)+hint+'"><span class="closet-tile">'+visual(item)+'</span><b>'+esc(item.name)+'</b><small>'+esc(item.category)+' · '+esc(item.season)+'</small></button></li>';
     }).join('');
-    closetEmpty.hidden=list.length>0;
-    closetEmpty.innerHTML='还没有衣服。在上面的<a href="#add">拍照入橱</a>添加第一件；也可以先切到「示例衣橱」，把每个功能都试一遍。';
-    count.textContent=countText(list);
+    closetEmpty.hidden=shown.length>0;
+    closetEmpty.innerHTML=list.length?'没有找到匹配的单品。试试其他分类或搜索词，也可以<a href="#add">添加一件</a>。':'还没有衣服。在上面的<a href="#add">拍照入橱</a>添加第一件；也可以先切到「示例衣橱」，把每个功能都试一遍。';
+    count.textContent=(closetQuery||closetFilter!=='全部'?'找到 '+shown.length+' 件 / 共 '+list.length+' 件':countText(list));
     if(fade)Array.from(closetGrid.children).forEach(function(el,n){animate(el,[{opacity:0,transform:'scale(.95)'},{opacity:1,transform:'none'}],{duration:300,delay:Math.min(n,16)*24,easing:ease,fill:'backwards'});});
   }
   function setView(next){
@@ -775,6 +777,8 @@
     renderCloset(true);
   }
   if(closetPanel){
+    $('closetSearch').addEventListener('input',function(){closetQuery=this.value.trim().toLocaleLowerCase();renderCloset(false);});
+    $('closetSort').addEventListener('change',function(){closetSort=this.value;renderCloset(false);});
     closetPanel.addEventListener('click',function(e){
       var tab=e.target.closest('[data-view]');if(tab){setView(tab.dataset.view);return;}
       var chip=e.target.closest('[data-cat]');if(chip){if(chip.dataset.cat!==closetFilter){closetFilter=chip.dataset.cat;renderCloset(true);}return;}
@@ -1000,7 +1004,7 @@
       itemCount:mine.length,savedCount:saved.length,source:source,sourceName:sourceName(),
       climate:Object.assign({},wState),items:mine.slice(-8).reverse().map(function(i){return {name:i.name,category:i.category,src:i.src||null,hex:i.hex};}),
       plan:currentPlan?currentPlan.items.map(function(e){return find(e.id);}).filter(Boolean).map(function(i){return {name:i.name,category:i.category,src:i.src||(i.photo?photoUrl(i):null),hex:i.hex};}):[]};},
-    setView:setView,useStyle:useStyle,
+    setView:setView,useStyle:useStyle,filterCloset:function(category){setView(me?'mine':'sample');closetFilter=category;closetQuery='';$('closetSearch').value='';renderCloset(false);},
     layout:function(){rows.forEach(function(row){scrollRow(row,false);});}
   };
   // 只在用户主动选择后，AI 面板才读取当前搭配；不自动上传本机照片。

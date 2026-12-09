@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f8f4">
+  <meta name="theme-color" content="#faf8f4">
   <meta name="color-scheme" content="light">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./outfit-independent/public/apple-touch-icon.png">
@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="./homepage/home.css">
   <link rel="stylesheet" href="./homepage/billing.css">
   <link rel="stylesheet" href="./homepage/app-shell.css">
+  <link rel="stylesheet" href="./homepage/atelier.css">
   <script src="./outfit-independent/public/wardrobe-categories.js" defer></script>
   <script src="./outfit-independent/public/style-guide.js" defer></script>
   <script src="./outfit-independent/public/outfit-plan.js" defer></script>
@@ -371,6 +372,10 @@
               </div>
               <div class="closet-main">
                 <div class="closet-head"><b id="closetHeading">示例衣橱</b><span id="closetCount" aria-live="polite">共 18 件</span></div>
+                <div class="closet-toolbar" id="closetToolbar">
+                  <label class="closet-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" id="closetSearch" placeholder="找一件喜欢的衣服" aria-label="搜索衣物名称、颜色或分类"></label>
+                  <label class="closet-sort"><span class="visually-hidden">衣橱排序</span><select id="closetSort" aria-label="衣橱排序"><option value="recent">最近添加</option><option value="name">按名称</option><option value="category">按类别</option></select></label>
+                </div>
                 <div class="closet-chips" id="closetChips" role="group" aria-label="按类别筛选"></div>
                 <ul class="closet-grid" id="closetGrid" aria-label="衣橱单品"></ul>
                 <ul class="saved-list" id="savedList" aria-label="搭配收藏" hidden></ul>
