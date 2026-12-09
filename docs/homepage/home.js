@@ -856,6 +856,7 @@
     pf.pwForm.addEventListener('submit',function(e){
       e.preventDefault();if(!me)return;
       var current=$('pwCurrent').value,next=$('pwNew').value;
+      if(next.length<6||next.length>10){pf.pwStatus.textContent='新密码需要 6–10 位';return;}
       if(next!==$('pwConfirm').value){pf.pwStatus.textContent='两次输入的新密码不一样';return;}
       pf.pwStatus.textContent='正在修改…';
       Store.changePassword(me.id,current,next).then(function(){pf.pwForm.reset();pf.pwStatus.textContent='密码已修改，下次登录用新密码。';},function(err){pf.pwStatus.textContent=err.message||'修改失败';});

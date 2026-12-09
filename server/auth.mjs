@@ -9,7 +9,9 @@ export async function currentUser(request, env, required = true, allowDisabled =
   const user = token ? await first(env.DB, `SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token_hash=? AND s.expires_at>? AND (u.disabled=0 OR ?=1)`, await sha(token), now(), allowDisabled?1:0) : null;
   if (!user && required) fail(401, '请先登录账号');
-  const expected = request.headers.get('x-weave-account');
+  let expected = request.headers.get('x-weave-account');
+  try { if (expected) expected = decodeURIComponent(expected); }
+  catch { fail(409, '云端账号已在其他页面切换，请刷新后重试'); }
   if (user && expected && user.username !== expected) fail(409, '云端账号已在其他页面切换，请刷新后重试');
   return user;
 }
@@ -35,8 +37,10 @@ export async function auth(request, env, action) {
   }
   const data = await bodyJSON(request);
   const username = typeof data.username === 'string' ? data.username.trim().toLowerCase() : '';
-  if (!/^[a-z0-9_]{3,32}$/.test(username)) fail(400, '云端账号需要 3–32 位英文字母、数字或下划线');
-  if (typeof data.password !== 'string' || data.password.length < 10 || data.password.length > 128) fail(400, '密码需要 10–128 位');
+  if (!/^[\p{Script=Han}a-z0-9_]{1,32}$/u.test(username)) fail(400, '账号需要 1–32 位汉字、字母、数字或下划线');
+  // 新设密码采用简短规则，登录仍兼容已有的长密码。
+  const newPassword = action === 'register' || action === 'recover';
+  if (typeof data.password !== 'string' || data.password.length < 6 || data.password.length > (newPassword ? 10 : 128)) fail(400, newPassword ? '密码需要 6–10 位' : '请输入正确的密码');
   await rate(env.DB, await ipKey(request, 'auth:'), 12, 900);
   if (action === 'register') {
     await rate(env.DB, await ipKey(request, 'signup:'), 3, 86400);
@@ -96,7 +100,7 @@ export async function accountSecurity(request,env,user,action){
     return json({ok:true},200,{'Set-Cookie':cookie('',0)});
   }
   if(action==='password'){
-    if(typeof data.next!=='string'||data.next.length<10||data.next.length>128)fail(400,'新密码需要 10–128 位');
+    if(typeof data.next!=='string'||data.next.length<6||data.next.length>10)fail(400,'新密码需要 6–10 位');
     const salt=random(),hash=await passwordHash(data.next,salt);
     const result=await env.DB.batch([
       statement(env.DB,'UPDATE users SET password_hash=?,salt=? WHERE id=? AND password_hash=? AND disabled=0',hash,salt,user.id,user.password_hash),

@@ -119,13 +119,13 @@ test('Alipay query verifies original response JSON; forged responses never settl
 });
 test('cloud auth, CSRF, ownership and forged browser return cannot grant rights', async () => {
   const env = { DB: database(), APP_ORIGIN: origin };
-  assert.equal((await onRequest({ env, request: request('/api/auth/register', { username: 'tester', password: 'long-test-password' }, { origin: 'https://evil.example' }) })).status, 403);
-  const signup = await onRequest({ env, request: request('/api/auth/register', { username: 'tester', password: 'long-test-password' }) });
+  assert.equal((await onRequest({ env, request: request('/api/auth/register', { username: 'tester', password: 'Test12345' }, { origin: 'https://evil.example' }) })).status, 403);
+  const signup = await onRequest({ env, request: request('/api/auth/register', { username: 'tester', password: 'Test12345' }) });
   assert.equal(signup.status, 201);
   const registered = await signup.json(), cookie = signup.headers.get('set-cookie').split(';')[0];
   assert.equal(registered.user.freeRemaining, 3); assert.equal(registered.recoveryCode.length, 64);
   const [stored] = env.DB.sqlite.prepare('SELECT * FROM users').all();
-  assert.notEqual(stored.password_hash, 'long-test-password'); assert.notEqual(stored.recovery_hash, registered.recoveryCode);
+  assert.notEqual(stored.password_hash, 'Test12345'); assert.notEqual(stored.recovery_hash, registered.recoveryCode);
   const o = order(env.DB, stored.id);
   let me = await onRequest({ env, request: new Request(origin + '/api/me?trade_status=TRADE_SUCCESS&order=' + o.id, { headers: { cookie } }) });
   assert.equal((await me.json()).user.credits, 0);
@@ -133,11 +133,11 @@ test('cloud auth, CSRF, ownership and forged browser return cannot grant rights'
   user(env.DB, 'other'); const otherOrder = order(env.DB, 'other');
   assert.equal((await onRequest({ env, request: new Request(origin + '/api/orders/' + otherOrder.id, { headers: { cookie } }) })).status, 404);
   assert.equal((await onRequest({ env, request: request('/api/orders', { plan: 'single' }, { cookie, 'x-weave-account': 'other' }) })).status, 409);
-  const reset = await onRequest({ env, request: request('/api/auth/recover', { username: 'tester', password: 'new-long-password', recoveryCode: registered.recoveryCode }) });
+  const reset = await onRequest({ env, request: request('/api/auth/recover', { username: 'tester', password: 'New12345', recoveryCode: registered.recoveryCode }) });
   assert.equal(reset.status, 200);
   me = await onRequest({ env, request: new Request(origin + '/api/me', { headers: { cookie } }) });
   assert.equal((await me.json()).user, null);
-  assert.equal((await onRequest({ env, request: request('/api/auth/recover', { username: 'tester', password: 'another-password', recoveryCode: registered.recoveryCode }) })).status, 401);
+  assert.equal((await onRequest({ env, request: request('/api/auth/recover', { username: 'tester', password: 'Next12345', recoveryCode: registered.recoveryCode }) })).status, 401);
 });
 test('callback forgery, duplicate parameters, and missing merchant configuration fail safely', async () => {
   const env = { DB: database(), ...await keys() }; user(env.DB); const o = order(env.DB);

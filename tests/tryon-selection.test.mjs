@@ -12,13 +12,13 @@ class Element {
   replaceChildren() { this.children = []; }
   removeAttribute() {}
 }
-async function page(items, { missing, gate } = {}) {
+async function page(items, { missing, gate, account = 'owner' } = {}) {
   const nodes = new Map(), requests = [], events = {};
   const get = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); };
   get('cloudAuth').elements = { username: new Element(), password: new Element() };
   get('tryonForm').elements = Object.fromEntries(['person', 'personSource', 'view', 'useProfile', 'consent', 'garments', 'outfit'].map(k => [k, new Element()]));
   const fields = get('tryonForm').elements; fields.personSource.value = 'profile'; fields.view.value = 'front'; fields.consent.checked = true;
-  let username = 'owner';
+  let username = account;
   const location = { href: 'https://weave-fit-web.pages.dev/', origin: 'https://weave-fit-web.pages.dev' };
   const window = { location, WeaveTryonSelection: () => ({ items, context: '暖和' }), addEventListener: (name, fn) => { events[name] = fn; } };
   const document = { hidden: false, getElementById: id => ['tryonSavedPerson', 'tryonProfileSummary'].includes(id) ? null : get(id), querySelectorAll: () => [], addEventListener() {}, createElement(tag) {
@@ -27,6 +27,7 @@ async function page(items, { missing, gate } = {}) {
     return { getContext: () => ({ fillRect() {}, drawImage(bitmap) { blob = bitmap.blob; } }), toBlob(fn) { fn(blob); } };
   } };
   async function fetch(path, options = {}) {
+    new Headers(options.headers);
     requests.push({ path, ...options });
     if (!path.startsWith('/api/')) { if (gate) await gate; return { ok: path !== missing, blob: async () => new Blob([path], { type: 'image/jpeg' }) }; }
     const data = path === '/api/status' ? { imagesReady: true, accountsReady: true } : path === '/api/generate' ? { generation: { status: 'pending' } } : { user: { username, freeRemaining: 3 }, orders: [], generations: [] };
@@ -41,6 +42,12 @@ async function page(items, { missing, gate } = {}) {
     submit: () => get('tryonForm').events.submit({ preventDefault() {} }), async switchAccount() { username = 'other'; events['weave:account-changed'](); await setImmediate(); } };
 }
 const clothes = [{ name: '白色T恤', category: '上装', src: '/top.jpg' }, { name: '白色下装', category: '下装', src: '/skirt.jpg' }, { name: '鞋子', category: '鞋履', src: '/shoes.jpg' }];
+
+test('Chinese account names can submit selected clothing to AI without invalid HTTP headers', async () => {
+  const p = await page(clothes, { account: '梦的衣橱' });await p.choose();await p.submit();
+  const request = p.requests.find(r => r.path === '/api/generate');assert.ok(request);
+  assert.equal(request.headers['X-Weave-Account'], encodeURIComponent('梦的衣橱'));
+});
 
 test('chosen top, generic skirt and shoes keep their exact image/description correspondence in generation', async () => {
   const p = await page(clothes); await p.choose(); await p.submit();

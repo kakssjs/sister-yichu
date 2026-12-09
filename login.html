@@ -34,7 +34,7 @@
       <p class="index-cell">登录 · SIGN IN</p>
       <h1 id="authTitle">回到你的衣橱</h1>
       <p class="auth-lead">登录同一个账号，在手机、平板和电脑上继续整理衣橱。</p>
-      <label class="auth-field" id="usernameField">账号<input id="username" autocomplete="username" maxlength="32" placeholder="3–32 位英文字母、数字或下划线" required></label>
+      <label class="auth-field" id="usernameField">账号<input id="username" autocomplete="username" maxlength="32" placeholder="1–32 位汉字、字母、数字或下划线" required></label>
       <fieldset class="auth-people" id="peopleField" hidden>
         <legend>账号</legend>
         <div class="auth-people-list" id="peopleList"></div>
@@ -52,8 +52,8 @@
       <p class="auth-lead" id="resetLead">输入云端账号及注册时给你的云端找回码。</p>
       <label class="auth-field">账号<input id="resetUsername" autocomplete="username" maxlength="32" required></label>
       <label class="auth-field">找回码<input id="resetCode" autocomplete="off" spellcheck="false" maxlength="70" placeholder="64 位云端找回码" required></label>
-      <label class="auth-field">新密码 <small>10–128 位</small><input type="password" id="resetPassword" autocomplete="new-password" minlength="10" maxlength="128" required></label>
-      <label class="auth-field">再输入一次新密码<input type="password" id="resetConfirm" autocomplete="new-password" minlength="10" maxlength="128" required></label>
+      <label class="auth-field">新密码 <small>6–10 位</small><input type="password" id="resetPassword" autocomplete="new-password" minlength="6" maxlength="10" required></label>
+      <label class="auth-field">再输入一次新密码<input type="password" id="resetConfirm" autocomplete="new-password" minlength="6" maxlength="10" required></label>
       <button type="submit" class="button primary auth-submit" id="resetSubmit">重设密码并登录</button>
       <p class="auth-status" id="resetStatus" role="status" aria-live="polite"></p>
       <p class="auth-switch"><button type="button" class="auth-link" id="backToLogin">想起来了，回去登录</button></p>

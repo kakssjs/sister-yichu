@@ -52,7 +52,7 @@ async function derive(password,saltHex,iterations){
 }
 function same(a,b){if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0;}
 function cleanNickname(value){const name=String(value==null?'':value).replace(/\s+/g,' ').trim();if(!name||name.length>24)throw new Error('昵称需要 1–24 个字');return name;}
-function checkPassword(value){if(typeof value!=='string'||value.length<10||value.length>200)throw new Error('密码需要 10–200 位');}
+function checkPassword(value){if(typeof value!=='string'||value.length<6||value.length>10)throw new Error('密码需要 6–10 位');}
 function publicPerson(p){return p?{id:p.id,nickname:p.nickname,created:p.created,profile:p.profile||{},face:p.face instanceof Blob?p.face:null}:null;}
 async function hashFor(password){const salt=hex(crypto.getRandomValues(new Uint8Array(16)));return {salt,iterations:ITERATIONS,hash:await derive(password,salt,ITERATIONS)};}
 /* 校验失败统一等 600ms 再报错，减慢在页面上逐个试密码 */

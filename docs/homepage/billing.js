@@ -15,7 +15,7 @@
     if (!response.ok) { var error = new Error(data.error || '操作失败，请稍后重试'); error.status = response.status; throw error; }
     return data;
   }
-  function post(path, data) { return api(path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, user ? { 'X-Weave-Account': user.username } : {}), body: JSON.stringify(data || {}) }); }
+  function post(path, data) { return api(path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, user ? { 'X-Weave-Account': encodeURIComponent(user.username) } : {}), body: JSON.stringify(data || {}) }); }
   function savePending() {
     try { sessionStorage.setItem('weave-ai-order', JSON.stringify({ username: user.username, id: pendingOrder })); } catch (_) {}
   }
@@ -166,6 +166,7 @@
     message('cloudAuthStatus', '正在处理…');
     authForm.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
     try {
+      if (action !== 'login' && (authForm.elements.password.value.length < 6 || authForm.elements.password.value.length > 10)) throw Error('新密码需要 6–10 位');
       var data = await post('/api/auth/' + action, { username: authForm.elements.username.value, password: authForm.elements.password.value, recoveryCode: authForm.elements.recoveryCode.value });
       authForm.elements.password.value = ''; authForm.elements.recoveryCode.value = '';
       user = data.user;
@@ -182,6 +183,8 @@
     authForm.elements.recoveryCode.required = recover;
     authForm.querySelectorAll('[value=login],[value=register]').forEach(function (b) { b.hidden = recover; });
     authForm.elements.password.autocomplete = recover ? 'new-password' : 'current-password';
+    authForm.elements.password.maxLength = recover ? 10 : 128;
+    authForm.elements.password.placeholder = recover ? '新密码 6–10 位' : '新密码 6–10 位，已有账号用原密码';
     $('cloudRecoverToggle').textContent = recover ? '返回登录' : '忘记密码';
     message('cloudAuthStatus', recover ? '输入云端账号、注册时的云端找回码，以及你要设置的新密码。' : '');
   });
@@ -259,7 +262,7 @@
       form.set('view', chosenView);
       form.set('useProfile', useProfile ? 'yes' : 'no');
       message('tryonStatus', 'AI 正在生成你的' + ({ front: '正面', side: '侧面', back: '背面' }[chosenView] || '正面') + '全身穿搭图，通常需要几分钟，请勿重复点击。');
-      var data = await api('/api/generate', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Weave-Account': userAtStart }, body: form });
+      var data = await api('/api/generate', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Weave-Account': encodeURIComponent(userAtStart) }, body: form });
       if (user?.username === userAtStart) {
         if (data.generation.status === 'succeeded') { showImage(data.generation); message('tryonStatus', '效果图已生成，请及时下载。AI 效果仅供参考。'); }
         else message('tryonStatus', '图片正在处理中，可在生成记录中查看状态。');

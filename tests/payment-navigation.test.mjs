@@ -18,13 +18,13 @@ class Element {
   focus() { this.focused = true; }
   scrollIntoView() { this.scrolled = true; }
 }
-async function browser({ initialOrder, signedIn = true, postError, gate, freeRemaining = 3 } = {}) {
+async function browser({ initialOrder, signedIn = true, postError, gate, freeRemaining = 3, username = 'buyer' } = {}) {
   const nodes = new Map(), requests = [], navigation = [], storage = new Map(), windowEvents = {};
   const get = id => { if (!nodes.has(id)) nodes.set(id, new Element()); return nodes.get(id); };
   get('cloudAuth').elements = { username: new Element(), password: new Element(), recoveryCode: new Element() };
   get('tryonForm').elements = { person: new Element(), consent: new Element(), garments: new Element() };
   const plans = Object.keys(amounts).map(plan => Object.assign(new Element(), { dataset: { buy: plan } }));
-  const currentUser = { id: 'test-user', username: 'buyer', freeRemaining, credits: 0, member: false, admin: false };
+  const currentUser = { id: 'test-user', username, freeRemaining, credits: 0, member: false, admin: false };
   let me = signedIn ? currentUser : null;
   if (initialOrder) storage.set('weave-ai-order', JSON.stringify({ username: 'buyer', id: initialOrder.id }));
   const location = { href: origin + '/#ai-studio', origin, assign(url) {
@@ -36,7 +36,7 @@ async function browser({ initialOrder, signedIn = true, postError, gate, freeRem
     querySelectorAll(selector) { return selector === '[data-buy]' ? plans : []; }, createElement() { return new Element(); }, addEventListener() {}
   };
   async function fetch(path, options = {}) {
-    requests.push({ path, method: options.method || 'GET', body: options.body && JSON.parse(options.body) });
+    requests.push({ path, method: options.method || 'GET', body: options.body && JSON.parse(options.body), headers: new Headers(options.headers) });
     let data, status = 200;
     if (path === '/api/status') data = { paymentsReady: true, imagesReady: true, accountsReady: true };
     else if (path === '/api/me') data = { user: me, orders: initialOrder ? [initialOrder] : [], generations: [] };
@@ -60,6 +60,13 @@ async function browser({ initialOrder, signedIn = true, postError, gate, freeRem
     async switchAccount() { me = { ...currentUser, id: 'different', username: 'other' }; windowEvents['weave:account-changed'](); await setImmediate(); }
   };
 }
+
+test('Chinese account names can create a payment order without invalid HTTP headers', async () => {
+  const page = await browser({ username: '梦的衣橱' });
+  await page.click('month');
+  assert.equal(page.navigation.length, 1);
+  assert.equal(page.requests.find(r => r.method === 'POST').headers.get('X-Weave-Account'), encodeURIComponent('梦的衣橱'));
+});
 
 test('each plan saves its pending order and immediately navigates in the same tab without a second click or refresh', async () => {
   for (const plan of Object.keys(amounts)) {

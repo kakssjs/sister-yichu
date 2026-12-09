@@ -409,8 +409,8 @@
                     <form class="mini-form" id="passwordForm" novalidate>
                       <b>修改密码</b>
                       <input type="password" id="pwCurrent" autocomplete="current-password" maxlength="128" placeholder="当前密码" aria-label="当前密码">
-                      <input type="password" id="pwNew" autocomplete="new-password" maxlength="128" placeholder="新密码（10–128 位）" aria-label="新密码">
-                      <input type="password" id="pwConfirm" autocomplete="new-password" maxlength="128" placeholder="再输入一次新密码" aria-label="再输入一次新密码">
+                      <input type="password" id="pwNew" autocomplete="new-password" minlength="6" maxlength="10" placeholder="新密码（6–10 位）" aria-label="新密码">
+                      <input type="password" id="pwConfirm" autocomplete="new-password" minlength="6" maxlength="10" placeholder="再输入一次新密码" aria-label="再输入一次新密码">
                       <button type="submit" class="button ghost small">修改密码</button>
                       <p class="form-status" id="pwStatus" aria-live="polite"></p>
                     </form>
@@ -489,8 +489,8 @@
             <button type="button" class="button ghost" id="cloudLogout" hidden>退出云端账号</button>
           </div>
           <form id="cloudAuth" class="cloud-form">
-            <label>云端账号<input name="username" autocomplete="username" pattern="[a-zA-Z0-9_]{3,32}" minlength="3" maxlength="32" placeholder="3–32 位字母、数字或下划线" required></label>
-            <label>密码<input name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" placeholder="至少 10 位" required></label>
+            <label>云端账号<input name="username" autocomplete="username" minlength="1" maxlength="32" placeholder="1–32 位汉字、字母、数字或下划线" required></label>
+            <label>密码<input name="password" type="password" autocomplete="current-password" minlength="6" maxlength="128" placeholder="新密码 6–10 位，已有账号用原密码" required></label>
             <label id="cloudRecoveryField" hidden>云端找回码<input name="recoveryCode" autocomplete="off" maxlength="64"></label>
             <div class="form-actions">
               <button class="button primary" type="submit" name="action" value="login">登录</button>

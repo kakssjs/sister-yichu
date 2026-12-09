@@ -35,7 +35,7 @@ test('ordinary users stay limited and revoking admin permission takes effect on 
 
 test('registration cannot self-grant administrator status, and an existing session reads server-side role changes', async () => {
   const env = { DB: database() };
-  const response = await onRequest({ env, request: new Request(origin + '/api/auth/register', { method: 'POST', headers: { origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'ordinary', password: 'test-password-123', admin: true, is_admin: 1, unlimited: true }) }) });
+  const response = await onRequest({ env, request: new Request(origin + '/api/auth/register', { method: 'POST', headers: { origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'ordinary', password: 'Test12345', admin: true, is_admin: 1, unlimited: true }) }) });
   assert.equal(response.status, 201); const created = await response.json();
   assert.equal(created.user.admin, false); assert.equal(created.user.unlimited, false);
   const cookie = response.headers.get('set-cookie').split(';')[0];

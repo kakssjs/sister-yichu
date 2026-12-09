@@ -9,7 +9,7 @@ function clear(){person=null;identity=null;records={items:new Map(),looks:new Ma
 function signal(){try{localStorage.setItem(SESSION_KEY,String(Date.now())+Math.random());}catch{}root.dispatchEvent(new Event('weave:account-changed'));}
 async function api(path,options={}){
   let response;
-  try{response=await fetch(path,{credentials:'same-origin',cache:'no-store',...options,headers:{...(identity?{'X-Weave-Account':identity.username}:{}),...options.headers}});}catch{throw Error('无法连接云端，未保存任何更改。请联网后重试');}
+  try{response=await fetch(path,{credentials:'same-origin',cache:'no-store',...options,headers:{...(identity?{'X-Weave-Account':encodeURIComponent(identity.username)}:{}),...options.headers}});}catch{throw Error('无法连接云端，未保存任何更改。请联网后重试');}
   let data;try{data=await response.json();}catch{throw Error('云端账号服务尚未部署，请稍后再试');}
   if(!response.ok){const error=Error(data.error||'云端操作失败，请重试');error.status=response.status;throw error;}return data;
 }
@@ -25,7 +25,7 @@ async function hydrate(kind,row){
   if(old&&old._revision===row._revision)return old;
   for(const [field,url] of Object.entries(row._photos||{})){
     if(!url.startsWith('/api/wardrobe/'+kind+'/'+row.id+'/photo/'))throw Error('照片地址不正确');
-    row[field]=await limited(async()=>{if(identity?.id!==account)throw Error('账号已切换');const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{'X-Weave-Account':username}});if(!response.ok)throw Error('私密照片读取失败，请刷新后重试');return response.blob();});
+    row[field]=await limited(async()=>{if(identity?.id!==account)throw Error('账号已切换');const response=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{'X-Weave-Account':encodeURIComponent(username)}});if(!response.ok)throw Error('私密照片读取失败，请刷新后重试');return response.blob();});
   }
   if(identity?.id!==account)throw Error('账号已切换');
   records[kind].set(row.id,row);return row;
