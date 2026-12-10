@@ -3,7 +3,7 @@
   var $ = function (id) { return document.getElementById(id); };
   if (!$('ai-studio')) return;
   var service = {}, user = null, state = { orders: [], generations: [] }, buying = false, generating = false;
-  var selection = [], selectionManifest = [], selectionContext = '', preparingSelection = false, selectionVersion = 0, pendingOrder = null, paymentUrl = '', timer = null, polls = 0, refreshing = false;
+  var selection = [], selectionManifest = [], selectionContext = '', selectionKey = '', selectionImages = [], preparingSelection = false, selectionVersion = 0, pendingOrder = null, paymentUrl = '', timer = null, polls = 0, refreshing = false;
   var planNames = { single: '单次生成', month: '月卡', quarter: '季卡', year: '年卡' };
   var authForm = $('cloudAuth'), tryonForm = $('tryonForm');
   function message(id, text) { $(id).textContent = text; }
@@ -133,8 +133,8 @@
     var data = await api('/api/me');
     if(user?.username!==data.user?.username){if(user)clearPending();else{pendingOrder=null;paymentUrl='';$('paymentPending').hidden=true;}$('tryonImage').removeAttribute('src');$('tryonResult').hidden=true;$('tryonPlaceholder').hidden=false;$('cloudRecovery').hidden=true;$('cloudRecoveryCode').textContent='';}
     if(user?.username!==data.user?.username){
-      selection = []; selectionManifest = []; selectionContext = ''; selectionVersion++;
-      tryonForm.elements.garments.value=''; message('outfitSelection', '请选择当前账号的搭配，或上传服装图。');
+      selection = []; selectionManifest = []; selectionContext = ''; selectionKey = ''; selectionImages = []; selectionVersion++;
+      tryonForm.elements.garments.value=''; message('outfitSelection', '生成时自动使用当前账号的推荐搭配，也可以上传服装图替换。');
       tryonForm.elements.person.value='';tryonForm.elements.consent.checked=false;
       if(tryonForm.elements.personSource)Array.from(tryonForm.elements.personSource).forEach(function(input){input.checked=input.value==='profile';});
     }
@@ -211,12 +211,18 @@
       return blob;
     } finally { bitmap.close(); }
   }
-  $('useCurrentOutfit').addEventListener('click', async function () {
-    var current = window.WeaveTryonSelection?.();
-    if (!current?.items.length) { message('outfitSelection', '请先在「看天穿衣」中选好搭配。'); return; }
-    if (generating || preparingSelection) return;
-    var b = this, account = user?.username, version = ++selectionVersion;
-    selection = []; selectionManifest = []; selectionContext = '';
+  function outfitKey(current) {
+    return JSON.stringify([current.accountId, current.context, current.items.map(function (item) { return [item.id, item.revision, item.name, item.category, item.src]; })]);
+  }
+  async function prepareCurrentOutfit(current) {
+    if (!current?.items?.length) throw new Error('请先在搭配工作台推荐一套衣服，或上传服装参考图。');
+    if (!user || current.accountId !== user.id) throw new Error('当前搭配的账号已变化，请等待衣橱同步完成后再试。');
+    // 固定本次点击的快照；在异步读图期间换套或切号时，不提交过期衣服。
+    current = { accountId: current.accountId, context: current.context, items: current.items.map(function (item) { return Object.assign({}, item); }) };
+    var key = outfitKey(current), images = current.items.map(function (item) { return item.image; });
+    if (selection.length && key === selectionKey && images.every(function (image, i) { return image === selectionImages[i]; })) return;
+    var b = $('useCurrentOutfit'), account = user.id, version = ++selectionVersion;
+    selection = []; selectionManifest = []; selectionContext = ''; selectionKey = ''; selectionImages = [];
     tryonForm.elements.garments.value = '';
     preparingSelection = true; b.disabled = true; render(); message('outfitSelection', '正在准备当前搭配的服装参考图…');
     try {
@@ -229,31 +235,54 @@
         next.push(await compress(blob)); manifest.push({ name: String(item.name || ''), category: String(item.category || '') });
       }
       if (!next.length) throw new Error('当前搭配没有可用的服装照片，请手动上传参考图。');
-      if (version !== selectionVersion || account !== user?.username) return;
+      if (version !== selectionVersion || account !== user?.id) throw new Error('账号已切换，请使用当前账号的搭配重新生成。');
+      var latest = window.WeaveTryonSelection?.();
+      if (!latest?.items?.length || key !== outfitKey(latest) || images.some(function (image, i) { return image !== latest.items[i].image; })) throw new Error('搭配已更新，请重新点击生成，使用最新推荐的衣服。');
       selection = next; selectionManifest = manifest; selectionContext = current.context; tryonForm.elements.garments.value = '';
+      selectionKey = key; selectionImages = images;
       tryonForm.elements.outfit.value = current.items.map(function (i) { return i.category + '：' + i.name; }).join('；');
       message('outfitSelection', '本次试穿：' + manifest.map(function (item) { return item.name; }).join(' ＋ ') + '。按这 ' + next.length + ' 张原图换装。');
-    } catch (e) { if (version === selectionVersion) message('outfitSelection', e.message); }
-    finally { preparingSelection = false; b.disabled = false; render(); }
+    } finally { preparingSelection = false; b.disabled = false; render(); }
+  }
+  $('useCurrentOutfit').addEventListener('click', async function () {
+    if (needLogin() || generating || preparingSelection) return;
+    try { await prepareCurrentOutfit(window.WeaveTryonSelection?.()); }
+    catch (e) { message('outfitSelection', e.message); }
+  });
+  if ($('wTryon')) $('wTryon').addEventListener('click', async function () {
+    if (needLogin() || generating || preparingSelection) return;
+    try {
+      // 从推荐结果点击时，明确改用这套搭配，而不是沿用之前手动上传的衣服。
+      tryonForm.elements.garments.value = '';
+      await prepareCurrentOutfit(window.WeaveTryonSelection?.());
+      if (!service.imagesReady) throw new Error('AI 图像服务暂未就绪，请稍后再试。');
+      if (!renderPersonSource()) { message('tryonStatus', '这套衣服已带入，请先在个人档案保存面部照片、身高和体重。'); return; }
+      if (state.generations.some(function (g) { return g.status === 'pending'; })) { message('tryonStatus', '已有图片正在生成，请等待完成后再试。'); return; }
+      if (!tryonForm.elements.consent.checked) { message('tryonStatus', '这套衣服已带入，请勾选照片使用授权后点击生成。'); return; }
+      if (tryonForm.reportValidity()) tryonForm.requestSubmit();
+    } catch (e) { message('tryonStatus', e.message); message('outfitSelection', e.message); }
   });
   tryonForm.elements.garments.addEventListener('change', function () {
     if (selectionManifest.length) tryonForm.elements.outfit.value = '';
-    selection = []; selectionManifest = []; selectionContext = ''; selectionVersion++;
-    message('outfitSelection', this.files.length ? '已选择 ' + this.files.length + ' 张服装图；生成前请核对（最多 5 张）。' : '请选择 1–5 张服装图，或使用当前搭配。');
+    selection = []; selectionManifest = []; selectionContext = ''; selectionKey = ''; selectionImages = []; selectionVersion++;
+    message('outfitSelection', this.files.length ? '已选择 ' + this.files.length + ' 张服装图；生成前请核对（最多 5 张）。' : '生成时自动使用当前推荐搭配，也可以上传服装图替换。');
   });
   tryonForm.addEventListener('submit', async function (event) {
     event.preventDefault(); if (needLogin() || generating || preparingSelection) return;
     if (!user.admin && !user.member && user.freeRemaining < 1 && user.credits < 1) { message('tryonStatus', '次数已用完，请在下方用支付宝购买。'); return; }
+    if (!tryonForm.elements.consent.checked) { message('tryonStatus', '请先勾选照片使用授权。'); return; }
     var chosenView = tryonForm.elements.view?.value || 'front';
     var chosenPersonSource = personSource(), useProfile = chosenPersonSource === 'profile' || !!tryonForm.elements.useProfile?.checked;
     generating = true; polls = 0; render(); message('tryonStatus', '正在准备照片，随后开始生成，请保持页面打开…');
-    var userAtStart = user.username;
+    var userAtStart = user.username, accountAtStart = user.id, submitted = false;
     try {
       var files = Array.from(tryonForm.elements.garments.files);
+      if (!files.length) await prepareCurrentOutfit(window.WeaveTryonSelection?.());
+      var versionAtStart = selectionVersion;
       var manifest = selectionManifest.slice(), context = selectionContext, outfit = tryonForm.elements.outfit.value;
       if (files.length > 5) throw new Error('一次最多上传 5 张服装参考图。');
       var garments = files.length ? await Promise.all(files.map(compress)) : selection;
-      if (!garments.length) throw new Error('请上传服装参考图，或点击使用当前搭配。');
+      if (!garments.length) throw new Error('请先推荐一套搭配，或上传服装参考图。');
       var form = new FormData(); form.set('personSource', chosenPersonSource);
       if (chosenPersonSource === 'upload') form.append('person', await compress(tryonForm.elements.person.files[0]), 'person.jpg');
       garments.forEach(function (blob, i) { form.append('garment', blob, 'garment-' + i + '.jpg'); });
@@ -261,14 +290,16 @@
       form.set('outfit', outfit); form.set('context', context); form.set('consent', tryonForm.elements.consent.checked ? 'yes' : 'no');
       form.set('view', chosenView);
       form.set('useProfile', useProfile ? 'yes' : 'no');
+      if (accountAtStart !== user?.id || versionAtStart !== selectionVersion) throw new Error('账号或衣服已变化，请重新点击生成。');
       message('tryonStatus', 'AI 正在生成你的' + ({ front: '正面', side: '侧面', back: '背面' }[chosenView] || '正面') + '全身穿搭图，通常需要几分钟，请勿重复点击。');
+      submitted = true;
       var data = await api('/api/generate', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID(), 'X-Weave-Account': encodeURIComponent(userAtStart) }, body: form });
       if (user?.username === userAtStart) {
         if (data.generation.status === 'succeeded') { showImage(data.generation); message('tryonStatus', '效果图已生成，请及时下载。AI 效果仅供参考。'); }
         else message('tryonStatus', '图片正在处理中，可在生成记录中查看状态。');
       }
     } catch (e) {
-      if (user?.username === userAtStart) message('tryonStatus', e.status ? e.message : '请求未完成：' + e.message + ' 如已提交生成，请先查看下方记录；中断的生成在提交满 10 分钟后刷新账号可退回次数。');
+      if (user?.username === userAtStart) message('tryonStatus', e.status || !submitted ? e.message : '请求未完成：' + e.message + ' 如已提交生成，请先查看下方记录；中断的生成在提交满 10 分钟后刷新账号可退回次数。');
     } finally { generating = false; try { await refresh(); } catch (_) {} render(); }
   });
   document.querySelectorAll('[data-buy]').forEach(function (b) {

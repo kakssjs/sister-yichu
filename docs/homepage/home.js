@@ -1008,11 +1008,11 @@
     setView:setView,useStyle:useStyle,filterCloset:function(category){setView(me?'mine':'sample');closetFilter=category;closetQuery='';$('closetSearch').value='';renderCloset(false);},
     layout:function(){rows.forEach(function(row){scrollRow(row,false);});}
   };
-  // 只在用户主动选择后，AI 面板才读取当前搭配；不自动上传本机照片。
+  // 用户点击试穿或生成时读取当前账号的搭配，照片授权仍由试穿表单确认。
   window.WeaveTryonSelection=function(){
-    return {context:wState.temperature+'°C · '+wState.weather+' · '+wState.style+' · '+wState.occasion,
-      items:(currentPlan?currentPlan.items:[]).map(function(entry){return find(entry.id);}).filter(Boolean).slice(0,5).map(function(item){
-        return {name:item.name,category:item.category,image:item.image||null,src:item.src||(item.photo?photoUrl(item):null)};
+    return {accountId:me?me.id:null,context:wState.temperature+'°C · '+wState.weather+' · '+wState.style+' · '+wState.occasion,
+      items:(currentPlan?currentPlan.items:[]).map(function(entry){return find(entry.id);}).filter(Boolean).map(function(item){
+        return {id:item.id,revision:item._revision||0,name:item.name,category:item.category,image:item.image||null,src:item.src||(item.photo?photoUrl(item):null)};
       })};
   };
   renderAccountUi();

@@ -308,7 +308,7 @@
                 <button type="button" class="app-btn" id="wVariant"><svg aria-hidden="true"><use href="#i-shuffle"/></svg>换一套</button>
                 <button type="button" class="app-btn" id="wSave"><svg aria-hidden="true"><use href="#i-heart"/></svg>收藏</button>
                 <button type="button" class="app-btn dark" id="wApply">拿去自己调整</button>
-                <a class="app-btn" href="#ai-studio">生成真人效果图</a>
+                <a class="app-btn" href="#ai-studio" id="wTryon">生成真人效果图</a>
               </div>
             </section>
           </div>
@@ -519,7 +519,7 @@
             <label id="tryonPersonUpload" hidden>本次本人照片<input name="person" type="file" accept="image/jpeg,image/png,image/webp" disabled><small>支持 JPG、PNG、WebP；仅供本次生成使用，不会自动替换档案照片。</small></label>
             <label>衣服照片（1–5 张）<input name="garments" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
             <button type="button" class="button ghost" id="useCurrentOutfit">使用当前搭配</button>
-            <p id="outfitSelection" class="fine-print">上传衣服，或直接使用当前搭配。</p>
+            <p id="outfitSelection" class="fine-print">生成时自动使用当前推荐搭配，也可以上传服装图替换。</p>
             <div class="tryon-profile-card">
               <label class="ai-consent"><input name="useProfile" type="checkbox" checked><span><b>参考我的个人档案</b><br>结合已保存的身高、体重、身型、肤色和发色，尽量呈现本人自然比例。使用档案面部照片时会同时参考身高体重。</span></label>
               <p id="tryonProfileSummary" class="fine-print" role="status">登录后读取当前账号已保存的档案。</p>
